@@ -22,7 +22,7 @@ jobs:
           path: shared-data-modules
       - uses: actions/setup-node@v4
         with:
-          node-version-file: '.nvmrc'
+          node-version: '22.23.3'
       - run: npm ci
         env:
           CYPRESS_INSTALL_BINARY: '0'
@@ -51,7 +51,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version-file: '.nvmrc'
+          node-version: '22.23.3'
       - run: npm ci
         env:
           CYPRESS_INSTALL_BINARY: '0'
@@ -96,7 +96,7 @@ jobs:
           path: shared-data-modules
       - uses: actions/setup-node@v4
         with:
-          node-version-file: '.nvmrc'
+          node-version: '22.23.3'
       - run: npm install --prefix acceptance --no-package-lock --ignore-scripts
       - run: npx --prefix acceptance playwright install --with-deps chromium
       - run: npm install --prefix shared-data-modules/recipes --no-package-lock --no-audit
