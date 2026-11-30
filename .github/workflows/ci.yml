@@ -17,6 +17,10 @@ jobs:
             #   working-directory: solid-server
             - run: npm run lint
             - run: npm run build
+            # The Jest suite loads a legacy CommonJS JSON-LD client that still depends on esm.
+            - uses: actions/setup-node@v4
+              with:
+                  node-version: '16.15.0'
             - run: npm run test
             # TODO fix CI, getting error "OIDC request failed: SSL is required for client_id authentication unless working locally." :/
             # - run: npm run cy:test
