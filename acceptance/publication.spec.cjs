@@ -1,8 +1,13 @@
+const { readFileSync } = require('node:fs');
+const { join } = require('node:path');
 const { test, expect } = require('@playwright/test');
 
 test('published origin serves its client identity, assets and direct recipe route', async ({ page, request, baseURL }) => {
     test.skip(!process.env.ACCEPTANCE_URL?.startsWith('https://'), 'Requires the published Pages origin');
     const origin = new URL(baseURL).origin;
+    const bundle = await request.get('/atomic/umai-0.1.0.js');
+    expect(bundle.ok()).toBeTruthy();
+    expect(await bundle.body()).toEqual(readFileSync(join(__dirname, '../atomic/umai-0.1.0.js')));
     const identity = await request.get('/clientid.jsonld');
     expect(identity.ok()).toBeTruthy();
     expect(await identity.json()).toMatchObject({
