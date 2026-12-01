@@ -93,7 +93,7 @@ async function cookbook(page) {
     page.on('console', message => {
         if (message.type() === 'error') errors.push(message.text());
     });
-    await page.setContent('<iframe id="app" width="1000" height="760" sandbox="allow-scripts allow-modals allow-downloads"></iframe>');
+    await page.setContent('<iframe id="app" width="1000" height="760" sandbox="allow-scripts allow-modals"></iframe>');
     const iframe = page.locator('#app');
     const frame = page.frameLocator('#app');
 
@@ -148,7 +148,7 @@ test('the hosted cookbook UI creates and persists a recipe in the Atomic sandbox
     await frame.getByPlaceholder('e.g. Rinse and repeat').fill('Mix the batter.');
     await frame.getByRole('button', { name: 'Add an image', exact: true }).click();
     const imageDialog = frame.getByRole('dialog', { name: 'Change recipe image' });
-    await expect(imageDialog).toBeVisible();
+    await expect(imageDialog.getByRole('heading', { name: 'Change recipe image' })).toBeVisible();
     const imagePath = join(__dirname, '../public/android-chrome-192x192.png');
     await imageDialog.locator('input[type=file]').setInputFiles({
         name: 'recipe.png',
@@ -164,7 +164,8 @@ test('the hosted cookbook UI creates and persists a recipe in the Atomic sandbox
     await open(rows);
     await frame.getByRole('link', { name: /Pancakes/ }).click();
     await expect(frame.getByText('Mix the batter.')).toBeVisible();
-    await expect(frame.getByAltText('Image for "Pancakes" recipe')).toBeVisible();
+    const recipePage = frame.locator('[aria-labelledby=recipe-details-title]');
+    await expect(recipePage.getByRole('img', { name: 'Image for "Pancakes" recipe' })).toBeVisible();
     expect(errors).toEqual([]);
 });
 
