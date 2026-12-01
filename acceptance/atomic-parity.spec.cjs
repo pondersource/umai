@@ -49,6 +49,7 @@ function run(source) {
         },
         ui: {
             async fetchPublicDocument(url) {
+                if (url !== 'https://example.test/cocoa') throw new Error('Unexpected public document URL');
                 return {
                     url,
                     text: `<html><head><title>Cocoa</title><script type="application/ld+json">${JSON.stringify({
@@ -86,6 +87,9 @@ const document = `<!DOCTYPE html><meta charset="utf-8"><meta name="viewport" con
 async function cookbook(page) {
     const errors = [];
     page.on('pageerror', error => errors.push(error.message));
+    page.on('console', message => {
+        if (message.type() === 'error') errors.push(message.text());
+    });
     await page.setContent('<iframe id="app" width="1000" height="760" sandbox="allow-scripts allow-modals allow-downloads"></iframe>');
     const iframe = page.locator('#app');
     const frame = page.frameLocator('#app');
@@ -116,6 +120,14 @@ async function cookbook(page) {
     return { errors, frame, open, snapshot };
 }
 
+test.afterEach(async ({ page }, testInfo) => {
+    if (testInfo.status === testInfo.expectedStatus) return;
+
+    const frame = page.frames().find(frame => frame.parentFrame());
+    const body = await frame?.locator('body').innerText({ timeout: 1000 }).catch(() => undefined);
+    if (body) console.log(body.slice(0, 2000));
+});
+
 test('the hosted cookbook UI creates and persists a recipe in the Atomic sandbox', async ({ page }) => {
     const { frame, errors, open, snapshot } = await cookbook(page);
     await open([]);
@@ -126,6 +138,11 @@ test('the hosted cookbook UI creates and persists a recipe in the Atomic sandbox
     await frame.getByPlaceholder('e.g. 100g Tomatoes').fill('2 cups flour');
     await frame.getByRole('button', { name: 'Add instructions' }).click();
     await frame.getByPlaceholder('e.g. Rinse and repeat').fill('Mix the batter.');
+    await frame.getByRole('button', { name: 'Add an image', exact: true }).click();
+    const imageDialog = frame.getByRole('dialog');
+    await imageDialog.locator('input[type=file]').setInputFiles(join(__dirname, '../public/android-chrome-192x192.png'));
+    await expect(imageDialog.locator('img[src^="data:image/"]')).toBeVisible();
+    await imageDialog.getByRole('button', { name: 'Update', exact: true }).click();
     await frame.getByRole('button', { name: 'Create recipe' }).click();
     await frame.getByRole('link', { name: /Pancakes/ }).click();
     await expect(frame.getByText('Mix the batter.')).toBeVisible();
@@ -133,6 +150,7 @@ test('the hosted cookbook UI creates and persists a recipe in the Atomic sandbox
     await open(rows);
     await frame.getByRole('link', { name: /Pancakes/ }).click();
     await expect(frame.getByText('Mix the batter.')).toBeVisible();
+    await expect(frame.getByAltText('Image for "Pancakes" recipe')).toBeVisible();
     expect(errors).toEqual([]);
 });
 
@@ -141,7 +159,7 @@ test('the earlier Atomic recipe opens and upgrades in its existing row', async (
     await open([[oldSubject, oldRecipe]]);
     await frame.getByRole('link', { name: /Original Soup/ }).click();
     await expect(frame.getByText('Chop and simmer.')).toBeVisible();
-    await frame.getByRole('link', { name: 'Edit', exact: true }).click();
+    await frame.getByRole('button', { name: 'Edit', exact: true }).click();
     await frame.getByLabel('Recipe name').fill('Updated Soup');
     await frame.getByRole('button', { name: 'Save', exact: true }).click();
     await expect(frame.getByRole('heading', { name: 'Updated Soup' })).toBeVisible();

@@ -58,10 +58,10 @@ export default defineConfig(({ mode }) => {
     }
 
     const env = loadEnv(mode, process.cwd());
-    const domain = env.VITE_APP_DOMAIN ?? 'https://umai.noeldemartin.com';
+    const domain = env.VITE_APP_DOMAIN ?? (isAtomic ? 'https://umai.pondersource.com' : 'https://umai.noeldemartin.com');
     const version = packageJson.version;
     const sourceUrl = packageJson.repository.replace('github:', 'https://github.com/');
-    const sourceCommitHash = execSync('git rev-parse HEAD').toString();
+    const sourceCommitHash = isAtomic ? '' : execSync('git rev-parse HEAD').toString();
     const isStaging = process.argv.join(' ').includes('--mode staging');
     const isTesting = process.argv.join(' ').includes('--mode testing');
     const name = isStaging ? 'Umai (Staging)' : 'Umai';

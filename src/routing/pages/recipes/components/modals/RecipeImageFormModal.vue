@@ -82,6 +82,7 @@
 import { uuid } from '@noeldemartin/utils';
 import { watchEffect } from 'vue';
 
+import { inAtomic } from '@/atomic/runtime';
 import Errors from '@/framework/core/facades/Errors';
 import Files from '@/framework/core/facades/Files';
 import UI from '@/framework/core/facades/UI';
@@ -113,7 +114,13 @@ async function uploadImage(file: File) {
     try {
         const imageUrl = `tmp://${uuid()}.png`;
         const { default: ImageBlobReduce } = await import('image-blob-reduce');
-        const blob = await (new ImageBlobReduce).toBlob(file, { max: 1024 });
+        const reducer = new ImageBlobReduce;
+
+        if (inAtomic) {
+            reducer.pica.options.features = ['js'];
+        }
+
+        const blob = await reducer.toBlob(file, { max: 1024 });
 
         await Files.store(imageUrl, 'image/png', blob);
 

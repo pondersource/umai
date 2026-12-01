@@ -2,6 +2,7 @@
     <div class="relative bg-gray-200 rounded">
         <div class="overflow-auto" style="max-height:250px">
             <pre
+                ref="$selection"
                 class="flex p-2 items-center text-gray-700 box-content min-h-clickable align-center"
                 v-text="text"
             />
@@ -19,6 +20,7 @@
 </template>
 
 <script setup lang="ts">
+import { inAtomic } from '@/atomic/runtime';
 import UI from '@/framework/core/facades/UI';
 import { requiredStringProp, stringProp } from '@/framework/utils/vue';
 import { translate } from '@/framework/utils/translate';
@@ -29,8 +31,26 @@ const { text, successMessage } = defineProps({
     successMessage: stringProp(),
 });
 
+const $selection = $ref<HTMLPreElement | null>(null);
+
 async function copyToClipboard() {
-    await navigator.clipboard.writeText(text);
+    try {
+        await navigator.clipboard.writeText(text);
+    } catch (error) {
+        if (!inAtomic || !$selection) {
+            throw error;
+        }
+
+        const selection = window.getSelection();
+        const range = document.createRange();
+        range.selectNodeContents($selection);
+        selection?.removeAllRanges();
+        selection?.addRange(range);
+
+        if (!document.execCommand('copy')) {
+            return;
+        }
+    }
 
     UI.showSnackbar(successMessage ?? translate('ui.copiedToClipboard'));
 }

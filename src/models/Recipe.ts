@@ -7,6 +7,7 @@ import {
     stringToSlug,
     urlParse,
     urlResolve,
+    uuid,
 } from '@noeldemartin/utils';
 import { SolidDocument } from 'soukai-solid';
 import type { JsonLD, SolidDocumentPermission } from '@noeldemartin/solid-utils';
@@ -14,6 +15,7 @@ import type { Relation } from 'soukai';
 import type { RouteLocationRaw } from 'vue-router';
 import type { SolidBelongsToManyRelation } from 'soukai-solid';
 
+import { inAtomic } from '@/atomic/runtime';
 import Cookbook from '@/services/facades/Cookbook';
 import RecipeInstructionsStep from '@/models/RecipeInstructionsStep';
 import RecipesList from '@/models/RecipesList';
@@ -178,7 +180,11 @@ export default class Recipe extends Model {
     }
 
     protected newUrl(documentUrl?: string, resourceHash?: string): string {
-        documentUrl = documentUrl ?? urlResolve(this.static('collection'), stringToSlug(this.name) || shortId());
+        if (!documentUrl) {
+            const slug = stringToSlug(this.name) || shortId();
+            documentUrl = urlResolve(this.static('collection'), inAtomic ? `${slug}-${uuid()}` : slug);
+        }
+
         resourceHash = resourceHash ?? this.static('defaultResourceHash');
 
         return `${documentUrl}#${resourceHash}`;
