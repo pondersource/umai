@@ -84,8 +84,11 @@ const runScript = `(${run})`.replace(/<\/script/gi, '<\\/script');
 const document = `<!DOCTYPE html><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'nonce-demo' blob:; style-src 'unsafe-inline'; font-src data:; img-src data: blob:; media-src data:; connect-src 'none'">
 <div id="root"></div><script type="module" nonce="demo">${runScript}(${payload})</script>`;
 
+const errorsByPage = new WeakMap();
+
 async function cookbook(page) {
     const errors = [];
+    errorsByPage.set(page, errors);
     page.on('pageerror', error => errors.push(error.message));
     page.on('console', message => {
         if (message.type() === 'error') errors.push(message.text());
@@ -123,9 +126,14 @@ async function cookbook(page) {
 test.afterEach(async ({ page }, testInfo) => {
     if (testInfo.status === testInfo.expectedStatus) return;
 
+    const errors = errorsByPage.get(page);
+    if (errors?.length) console.log(errors);
+
     const frame = page.frames().find(frame => frame.parentFrame());
     const body = await frame?.locator('body').innerText({ timeout: 1000 }).catch(() => undefined);
-    if (body) console.log(body.slice(0, 2000));
+    if (body) {
+        console.log(body.split('\n').filter(line => !line.startsWith('This text is here')).slice(-30).join('\n'));
+    }
 });
 
 test('the hosted cookbook UI creates and persists a recipe in the Atomic sandbox', async ({ page }) => {
@@ -139,8 +147,14 @@ test('the hosted cookbook UI creates and persists a recipe in the Atomic sandbox
     await frame.getByRole('button', { name: 'Add instructions' }).click();
     await frame.getByPlaceholder('e.g. Rinse and repeat').fill('Mix the batter.');
     await frame.getByRole('button', { name: 'Add an image', exact: true }).click();
-    const imageDialog = frame.getByRole('dialog');
-    await imageDialog.locator('input[type=file]').setInputFiles(join(__dirname, '../public/android-chrome-192x192.png'));
+    const imageDialog = frame.getByRole('dialog', { name: 'Change recipe image' });
+    await expect(imageDialog).toBeVisible();
+    const imagePath = join(__dirname, '../public/android-chrome-192x192.png');
+    await imageDialog.locator('input[type=file]').setInputFiles({
+        name: 'recipe.png',
+        mimeType: 'image/png',
+        buffer: readFileSync(imagePath),
+    });
     await expect(imageDialog.locator('img[src^="data:image/"]')).toBeVisible();
     await imageDialog.getByRole('button', { name: 'Update', exact: true }).click();
     await frame.getByRole('button', { name: 'Create recipe' }).click();
@@ -177,7 +191,7 @@ test('website import sends the URL to the Atomic host and opens the populated ed
     await frame.getByRole('button', { name: 'Create your first recipe' }).click();
     await frame.getByRole('button', { name: 'Import from the web' }).click();
     await frame.getByRole('textbox').fill('https://example.test/cocoa');
-    await frame.getByRole('button', { name: 'Scan', exact: true }).click();
+    await frame.getByRole('textbox').press('Enter');
     await frame.getByRole('button', { name: 'Import to my cookbook', exact: true }).click();
     await expect(frame.getByLabel('Recipe name')).toHaveValue('Cocoa');
     expect(errors).toEqual([]);
