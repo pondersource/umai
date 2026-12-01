@@ -17,6 +17,7 @@
 import { arrayUnique, getLocationQueryParameter, hasLocationQueryParameter, urlParse } from '@noeldemartin/utils';
 import { onMounted } from 'vue';
 
+import { inAtomic } from '@/atomic/runtime';
 import App from '@/framework/core/facades/App';
 import Cloud from '@/framework/core/facades/Cloud';
 import Router from '@/framework/core/facades/Router';
@@ -29,7 +30,8 @@ import Recipe from '@/models/Recipe';
 import WebImportModal from '@/components/modals/WebImportModal.vue';
 import { parseWebsiteMetadata, parseWebsiteRecipes } from '@/utils/web-parsing';
 
-let recipe = $ref(Cookbook.getTmpRecipe(history.state?.tmpRecipe));
+const tmpRecipe = inAtomic ? Router.getQueryParam<{ tmpRecipe: string }>('tmpRecipe') : history.state?.tmpRecipe;
+let recipe = $ref(Cookbook.getTmpRecipe(tmpRecipe));
 let scanning = $ref(hasLocationQueryParameter('from'));
 
 async function onCreated(recipe: Recipe) {

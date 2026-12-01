@@ -7,6 +7,7 @@
     "dev": "vite",
     "dev:serve-pod": "cd solid-server && npx community-solid-server -c @css:config/file-no-setup.json -p 4000 -f ./data",
     "build": "vite build",
+    "build:atomic": "vite build --mode atomic",
     "serve": "vite preview",
     "deploy": "noeldemartin-deploy-app noeldemartin/umai umai.noeldemartin.com",
     "lint": "noeldemartin-lint src cypress .storybook",

@@ -5,7 +5,7 @@
         @submit="submit()"
     >
         <CoreMarkdown :text="$t('webImport.info')" />
-        <WebImportModalAdvancedOptions :form="form" class="mt-4" />
+        <WebImportModalAdvancedOptions v-if="!inAtomic" :form="form" class="mt-4" />
         <CoreInputSubmit
             name="url"
             :label="$t('webImport.url_label')"
@@ -18,6 +18,7 @@
 </template>
 
 <script setup lang="ts">
+import { inAtomic } from '@/atomic/runtime';
 import { injectOrFail } from '@/framework/utils/vue';
 
 import { useUrlForm } from './WebImportModal';

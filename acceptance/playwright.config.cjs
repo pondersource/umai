@@ -2,6 +2,7 @@ const { defineConfig } = require('@playwright/test');
 
 module.exports = defineConfig({
     testDir: '.',
+    testIgnore: '**/atomic-parity.spec.cjs',
     timeout: 90_000,
     use: { launchOptions: {executablePath: process.env.CHROMIUM_PATH}, baseURL: process.env.ACCEPTANCE_URL || 'http://localhost:5001', trace: 'retain-on-failure' },
     webServer: [

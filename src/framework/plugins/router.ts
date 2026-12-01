@@ -1,8 +1,9 @@
-import { createWebHistory } from 'vue-router';
+import { createMemoryHistory, createWebHistory } from 'vue-router';
 import { tap } from '@noeldemartin/utils';
 import type { Router as VueRouter } from 'vue-router';
 import type { Plugin } from 'vue';
 
+import { inAtomic } from '@/atomic/runtime';
 import Router from '@/framework/core/facades/Router';
 import { createFrameworkRouter } from '@/framework/routing/router';
 import type FrameworkRouter from '@/framework/routing/router/FrameworkRouter';
@@ -23,7 +24,7 @@ declare module 'vue-router' {
 }
 
 export default function(routes: AppRoute[]): Plugin {
-    const history = createWebHistory();
+    const history = inAtomic ? createMemoryHistory() : createWebHistory();
 
     return tap(createFrameworkRouter({ history, routes }), router => Router.setInstance(router));
 }

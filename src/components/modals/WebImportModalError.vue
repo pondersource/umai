@@ -10,7 +10,10 @@
             :text="$t('webImport.error_info', { url: form.url })"
             :actions="{ 'view-error-details': () => $errors.inspect(error) }"
         />
-        <WebImportModalAdvancedOptions :form="form" class="mt-4" />
+        <p v-if="inAtomic" class="mt-2 text-sm">
+            {{ error.message }}
+        </p>
+        <WebImportModalAdvancedOptions v-if="!inAtomic" :form="form" class="mt-4" />
         <CoreButton type="submit" class="py-2 font-medium text-md mt-4" alignment="center">
             {{ $t('webImport.error_submit') }}
         </CoreButton>
@@ -23,6 +26,7 @@
 </template>
 
 <script setup lang="ts">
+import { inAtomic } from '@/atomic/runtime';
 import UI from '@/framework/core/facades/UI';
 import { injectOrFail, requiredObjectProp } from '@/framework/utils/vue';
 import { isInstanceOf } from '@noeldemartin/utils';

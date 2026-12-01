@@ -50,7 +50,7 @@
                 </transition>
             </div>
             <div v-if="!$viewer.active" class="flex space-x-2">
-                <AppHeaderCloudStatus v-if="!$auth.dismissed" />
+                <AppHeaderCloudStatus v-if="!inAtomic && !$auth.dismissed" />
                 <AppHeaderUserMenu />
             </div>
         </div>
@@ -61,6 +61,7 @@
 import { debounce, value } from '@noeldemartin/utils';
 import { watch } from 'vue';
 
+import { inAtomic } from '@/atomic/runtime';
 import App from '@/framework/core/facades/App';
 import Router from '@/framework/core/facades/Router';
 import UI from '@/framework/core/facades/UI';

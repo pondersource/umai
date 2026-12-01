@@ -11,7 +11,7 @@
                 <span>{{ $t('errors.notFound_goHome') }}</span>
                 <i-pepicons-arrow-right class="ml-1 mt-0.5 h-5 w-5" />
             </CoreLink>
-            <p v-if="!$auth.isLoggedIn()" class="text-center text-sm text-gray-500 mt-4">
+            <p v-if="!inAtomic && !$auth.isLoggedIn()" class="text-center text-sm text-gray-500 mt-4">
                 {{
                     loginTextPrefix
                 }}<CoreLink
@@ -28,6 +28,7 @@
 </template>
 
 <script setup lang="ts">
+import { inAtomic } from '@/atomic/runtime';
 import { translate } from '@/framework/utils/translate';
 
 import AppLoginModal from '@/components/modals/AppLoginModal.vue';

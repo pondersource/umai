@@ -9,12 +9,54 @@ import { FileSystemIconLoader } from 'unplugin-icons/loaders';
 import { HeadlessUiResolver } from 'unplugin-vue-components/resolvers';
 import { resolve } from 'path';
 import { VitePWA } from 'vite-plugin-pwa';
+import type { Plugin } from 'vite';
 
 import packageJson from './package.json';
 import VitePluginSolidClientID from './src/framework/vite-plugin-solid-clientid';
 import VitePluginIndexReplacements from './src/framework/vite-plugin-index-replacements/index';
 
+const atomicStyleMarker = '__UMAI_ATOMIC_STYLES__';
+
+function bundleAtomicStyles(): Plugin {
+    return {
+        name: 'umai-atomic-styles',
+        enforce: 'post',
+        generateBundle(_, bundle) {
+            const assets = Object.values(bundle).filter(asset => asset.type === 'asset' && asset.fileName.endsWith('.css'));
+            let css = assets.map(asset => asset.type === 'asset' ? String(asset.source) : '').join('\n');
+
+            for (const asset of Object.values(bundle)) {
+                if (asset.type !== 'asset' || !asset.fileName.endsWith('.svg')) {
+                    continue;
+                }
+
+                const content = Buffer.from(asset.source).toString('base64');
+                const url = new RegExp(`url\\(["']?/${asset.fileName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}["']?\\)`, 'g');
+                css = `:root{--umai-atomic-jsoneditor-icons:url(data:image/svg+xml;base64,${content})}\n`
+                    + css.replace(url, 'var(--umai-atomic-jsoneditor-icons)');
+                delete bundle[asset.fileName];
+            }
+
+            const entry = Object.values(bundle).find(chunk => chunk.type === 'chunk' && chunk.isEntry);
+
+            if (entry?.type !== 'chunk' || !entry.code.includes(JSON.stringify(atomicStyleMarker)) || !css) {
+                this.error('The Umai Atomic view requires bundled styles.');
+            }
+
+            entry.code = entry.code.replace(JSON.stringify(atomicStyleMarker), () => JSON.stringify(css));
+            assets.forEach(asset => delete bundle[asset.fileName]);
+            delete bundle['clientid.jsonld'];
+        },
+    };
+}
+
 export default defineConfig(({ mode }) => {
+    const isAtomic = mode === 'atomic';
+
+    if (isAtomic) {
+        process.env.NODE_ENV ??= 'production';
+    }
+
     const env = loadEnv(mode, process.cwd());
     const domain = env.VITE_APP_DOMAIN ?? 'https://umai.noeldemartin.com';
     const version = packageJson.version;
@@ -28,7 +70,7 @@ export default defineConfig(({ mode }) => {
         plugins: [
             Vue({ reactivityTransform: true }),
             I18n({ include: resolve(__dirname, './src/lang/**/*.yaml') }),
-            VitePWA({
+            !isAtomic && VitePWA({
                 registerType: 'autoUpdate',
                 manifest: {
                     name,
@@ -49,7 +91,7 @@ export default defineConfig(({ mode }) => {
                     ],
                 },
             }),
-            VitePluginIndexReplacements({ baseUrl: domain }),
+            !isAtomic && VitePluginIndexReplacements({ baseUrl: domain }),
             VitePluginSolidClientID({
                 name: 'Umai',
                 logoPublicPath: '/android-chrome-512x512.png',
@@ -79,11 +121,13 @@ export default defineConfig(({ mode }) => {
                 dts: false,
                 deep: true,
             }),
+            isAtomic && bundleAtomicStyles(),
             {
                 name: 'jsonld',
                 transform: (code, id) => id.endsWith('.jsonld') ? `export default ${code}` : null,
             },
         ],
+        publicDir: isAtomic ? false : undefined,
         resolve: {
             alias: {
                 '@': resolve(__dirname, './src'),
@@ -94,7 +138,12 @@ export default defineConfig(({ mode }) => {
         },
         build: {
             minify: 'terser',
-            rollupOptions: {
+            ...(isAtomic ? { outDir: 'atomic-dist', assetsInlineLimit: 80_000 } : {}),
+            rollupOptions: isAtomic ? {
+                input: resolve(__dirname, 'src/atomic/view.ts'),
+                preserveEntrySignatures: 'strict',
+                output: { inlineDynamicImports: true, entryFileNames: 'umai-0.2.0.js' },
+            } : {
                 input: {
                     main: resolve(__dirname, 'index.html'),
                     404: resolve(__dirname, '404.html'),

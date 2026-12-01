@@ -19,6 +19,8 @@
 import { range, urlRoot } from '@noeldemartin/utils';
 import { watch, watchEffect } from 'vue';
 
+import { inAtomic } from '@/atomic/runtime';
+import { dataUrl } from '@/framework/core/services/FilesService';
 import Auth from '@/framework/core/facades/Auth';
 import { objectProp, stringProp } from '@/framework/utils/vue';
 
@@ -47,6 +49,12 @@ const hue = $computed(() => {
 });
 
 async function resolveSourceUrl(url: string): Promise<string | undefined> {
+    if (inAtomic) {
+        const file = await Files.get(url);
+
+        return file ? dataUrl(file.blob) : undefined;
+    }
+
     const cookbookDomain = urlRoot(Cookbook.remoteCookbookUrl ?? Cookbook.localCookbookUrl);
     const getExternalImageUrl = () => {
         if (url.startsWith(cookbookDomain) || url.startsWith('tmp://')) {

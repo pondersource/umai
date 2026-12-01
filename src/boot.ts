@@ -2,6 +2,8 @@ import '@total-typescript/ts-reset';
 import type { App as VueApp } from 'vue';
 
 import { bootstrapApplication } from '@/framework';
+import { inAtomic } from '@/atomic/runtime';
+import Router from '@/framework/core/facades/Router';
 
 import './assets/styles/main.css';
 import App from './App.vue';
@@ -10,11 +12,13 @@ import routes, { registerAutoLinkingScopes, registerRouterBindings } from './rou
 import services, { registerServices } from './services';
 
 interface BootOptions {
+    selector: string | Element;
     beforeMount(app: VueApp): unknown | Promise<unknown>;
 }
 
-export default async function boot({ beforeMount }: Partial<BootOptions> = {}): Promise<void> {
+export default async function boot({ beforeMount, selector }: Partial<BootOptions> = {}): Promise<void> {
     await bootstrapApplication(App, {
+        selector,
         plugins,
         services,
         routes,
@@ -22,6 +26,10 @@ export default async function boot({ beforeMount }: Partial<BootOptions> = {}): 
         async beforeMount(app) {
             registerAutoLinkingScopes();
             registerRouterBindings();
+
+            if (inAtomic) {
+                await Router.push({ name: 'home' });
+            }
 
             await beforeMount?.(app);
         },

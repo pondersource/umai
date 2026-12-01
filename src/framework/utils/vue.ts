@@ -2,6 +2,8 @@ import { computed, customRef, inject, nextTick, ref, watch } from 'vue';
 import { debounce, fail } from '@noeldemartin/utils';
 import type { Directive, InjectionKey, PropType, Ref, WatchSource } from 'vue';
 
+import { inAtomic } from '@/atomic/runtime';
+
 type Prop<T> = {
     type: PropType<T>;
     validator?(value: unknown): boolean;
@@ -134,7 +136,7 @@ export function stringProp(defaultValue: string | null = null): Prop<string | nu
 }
 
 export function useRouteState<T>(name: string, defaultValue: T): Ref<T> {
-    let value = history.state?.[name] ?? defaultValue;
+    let value = inAtomic ? defaultValue : history.state?.[name] ?? defaultValue;
 
     return customRef((track, trigger) => {
         return {
@@ -144,14 +146,11 @@ export function useRouteState<T>(name: string, defaultValue: T): Ref<T> {
                 return value;
             },
             set(newValue) {
-                const state = history.state ?? {};
-
                 value = newValue;
 
-                history.replaceState({
-                    ...state,
-                    [name]: value,
-                }, '');
+                if (!inAtomic) {
+                    history.replaceState({ ...history.state, [name]: value }, '');
+                }
 
                 trigger();
             },

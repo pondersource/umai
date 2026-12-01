@@ -23,6 +23,7 @@ import type { Fetch, SolidUserProfile } from '@noeldemartin/solid-utils';
 import type { IndexedDBEngine } from 'soukai';
 import type { RouteLocationRaw } from 'vue-router';
 
+import { inAtomic } from '@/atomic/runtime';
 import App from '@/framework/core/facades/App';
 import AuthenticationCancelledError from '@/framework/auth/errors/AuthenticationCancelledError';
 import Cloud from '@/framework/core/facades/Cloud';
@@ -273,6 +274,10 @@ export default class AuthService extends Service<State, ComputedState> {
     protected async boot(): Promise<void> {
         await super.boot();
         await Errors.booted;
+
+        if (inAtomic) {
+            return;
+        }
 
         if (hasLocationQueryParameter('authenticator')) {
             this.setState({

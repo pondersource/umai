@@ -8,6 +8,8 @@ import type {
 } from 'vue-router';
 import type { SolidModel } from 'soukai-solid';
 
+import { inAtomic } from '@/atomic/runtime';
+
 const HISTORY_LENGTH = 10;
 
 interface ModelBindingConfiguration {
@@ -47,7 +49,10 @@ export default class FrameworkRouter {
         this._runtimeHistory = [];
         this._replacements = new WeakMap();
         this._originalReplace = originalReplace;
-        this.beforeEach(once(() => this.handleGithubPagesRedirect()));
+        if (!inAtomic) {
+            this.beforeEach(once(() => this.handleGithubPagesRedirect()));
+        }
+
         this.beforeEach(route => this.onCurrentRouteChanged(route));
     }
 

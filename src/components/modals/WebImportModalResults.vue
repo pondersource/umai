@@ -46,6 +46,7 @@ import Cookbook from '@/services/facades/Cookbook';
 import Recipe from '@/models/Recipe';
 import type { WebsiteMetadata } from '@/utils/web-parsing';
 
+import { inAtomic } from '@/atomic/runtime';
 import type IWebImportModal from './WebImportModal';
 
 const { recipes, metadata } = defineProps({
@@ -68,11 +69,10 @@ const metadataRecipe = $computed(() => new Recipe({
 async function submit(): Promise<void> {
     modal.close();
 
+    const tmpRecipe = Cookbook.saveTmpRecipe(selectedRecipe as Recipe ?? recipes[0] ?? metadataRecipe);
     await Router.push({
         name: 'recipes.create',
-        state: {
-            tmpRecipe: Cookbook.saveTmpRecipe(selectedRecipe as Recipe ?? recipes[0] ?? metadataRecipe),
-        },
+        ...(inAtomic ? { query: { tmpRecipe } } : { state: { tmpRecipe } }),
     });
 }
 </script>
