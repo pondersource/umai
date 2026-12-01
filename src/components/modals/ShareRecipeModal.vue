@@ -35,7 +35,7 @@
                 <span v-else />
                 <CoreButton
                     v-if="shareOption === 'jsonld'"
-                    @click="() => (recipe.download({ includeHistory }), close())"
+                    @click="downloadRecipe(close)"
                 >
                     <i-pepicons-cloud-down class="w-6 h-6" aria-hidden="true" />
                     <span class="ml-2">{{ $t('recipes.download') }}</span>
@@ -66,6 +66,7 @@ import { after, objectWithoutEmpty, stringExcerpt, urlRoot } from '@noeldemartin
 import Browser from '@/framework/core/facades/Browser';
 import Errors from '@/framework/core/facades/Errors';
 import Router from '@/framework/core/facades/Router';
+import UI from '@/framework/core/facades/UI';
 import { requiredObjectProp } from '@/framework/utils/vue';
 import { translate } from '@/framework/utils/translate';
 
@@ -141,6 +142,15 @@ const warning = $computed(() => {
         ? translate('recipes.accessControl.warning_private')
         : translate('recipes.accessControl.warning_unknown');
 });
+
+async function downloadRecipe(close: () => Promise<void>): Promise<void> {
+    try {
+        await recipe.download({ includeHistory });
+        await close();
+    } catch (error) {
+        UI.showSnackbar(error instanceof Error ? error.message : String(error));
+    }
+}
 
 function share() {
     const removeHandler = Errors.handleErrors(error => error instanceof Error && error.name === 'AbortError');

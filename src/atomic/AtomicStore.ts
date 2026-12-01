@@ -20,6 +20,7 @@ export interface AtomicStore {
     getResource(subject: string): Promise<Resource>;
     newResource(args: { parent: string; isA: string[]; propVals: Record<string, string> }): Promise<Resource>;
     ui?: {
+        download?(blob: Blob, name: string): Promise<void>;
         fetchPublicDocument?(url: string): Promise<{ text: string; url: string } | null>;
     };
 }

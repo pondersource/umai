@@ -22,6 +22,7 @@ function run(source) {
     const rowClass = table + '/recipe';
     const rows = new Map();
     let next = 0;
+    let download;
 
     function resource(subject) {
         const values = { ...rows.get(subject) };
@@ -48,6 +49,9 @@ function run(source) {
             return resource(subject);
         },
         ui: {
+            async download(blob, name) {
+                download = { name, type: blob.type, json: JSON.parse(await blob.text()) };
+            },
             async fetchPublicDocument(url) {
                 if (url !== 'https://example.test/cocoa') throw new Error('Unexpected public document URL');
                 return {
@@ -66,7 +70,7 @@ function run(source) {
 
     window.addEventListener('message', async ({ data }) => {
         if (data === 'snapshot') {
-            window.parent.postMessage({ recipesSnapshot: [...rows] }, '*');
+            window.parent.postMessage({ recipesSnapshot: [...rows], download }, '*');
         } else if (Array.isArray(data)) {
             for (const [key, value] of data) rows.set(key, value);
             next = rows.size;
@@ -112,7 +116,7 @@ async function cookbook(page) {
             function receive(event) {
                 if (event.source === element.contentWindow && event.data?.recipesSnapshot) {
                     window.removeEventListener('message', receive);
-                    resolve(event.data.recipesSnapshot);
+                    resolve(event.data);
                 }
             }
             window.addEventListener('message', receive);
@@ -160,12 +164,19 @@ test('the hosted cookbook UI creates and persists a recipe in the Atomic sandbox
     await frame.getByRole('button', { name: 'Create recipe' }).click();
     await frame.getByRole('link', { name: /Pancakes/ }).click();
     await expect(frame.getByText('Mix the batter.')).toBeVisible();
-    const rows = await snapshot();
+    const { recipesSnapshot: rows } = await snapshot();
     await open(rows);
     await frame.getByRole('link', { name: /Pancakes/ }).click();
     await expect(frame.getByText('Mix the batter.')).toBeVisible();
     const recipePage = frame.locator('[aria-labelledby=recipe-details-title]');
     await expect(recipePage.getByRole('img', { name: 'Image for "Pancakes" recipe' })).toBeVisible();
+    await recipePage.getByRole('button', { name: 'Share', exact: true }).click();
+    await frame.getByRole('button', { name: 'Download', exact: true }).click();
+    await expect.poll(async () => (await snapshot()).download).toMatchObject({
+        name: 'pancakes.json',
+        type: 'application/json',
+        json: { name: 'Pancakes', recipeIngredient: '2 cups flour' },
+    });
     expect(errors).toEqual([]);
 });
 
@@ -178,7 +189,7 @@ test('the earlier Atomic recipe opens and upgrades in its existing row', async (
     await frame.getByLabel('Recipe name').fill('Updated Soup');
     await frame.getByRole('button', { name: 'Save', exact: true }).click();
     await expect(frame.getByRole('heading', { name: 'Updated Soup' })).toBeVisible();
-    const rows = await snapshot();
+    const { recipesSnapshot: rows } = await snapshot();
     expect(rows.find(([subject]) => subject === oldSubject)[1][core + 'name']).toBe('Updated Soup');
     await open(rows);
     await frame.getByRole('link', { name: /Updated Soup/ }).click();
