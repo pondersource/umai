@@ -5,3 +5,5 @@ cypress/downloads
 dist/
 node_modules/
 solid-server/data
+
+atomic-dist/

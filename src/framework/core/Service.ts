@@ -1,7 +1,8 @@
-import { PromisedValue, Storage, isEmpty, objectDeepClone, objectOnly } from '@noeldemartin/utils';
+import { PromisedValue, isEmpty, objectDeepClone, objectOnly } from '@noeldemartin/utils';
 import type { Constructor } from '@noeldemartin/utils';
 
 import ServiceBootError from '@/framework/core/errors/ServiceBootError';
+import Storage from '@/framework/storage';
 import Store from '@/framework/core/facades/Store';
 
 export type ServiceState = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
@@ -203,7 +204,7 @@ export default class Service<
 
         const persisted = objectOnly(objectDeepClone(this.getState()), this.static('persist')) as Partial<State>;
 
-        Storage.set(this._namespace, this.serializePersistedState(persisted));
+        Storage.set(this._namespace, this.serializePersistedState(persisted), false);
     }
 
     protected registerStoreModule(): void {

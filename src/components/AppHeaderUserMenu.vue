@@ -64,7 +64,7 @@
                         <i-pepicons-exclamation-circle class="w-4 h-4" aria-hidden="true" />
                     </button>
                 </MenuItem>
-                <MenuItem v-slot="{ active }">
+                <MenuItem v-if="!inAtomic" v-slot="{ active }">
                     <button
                         type="button"
                         :class="[
@@ -83,6 +83,7 @@
 </template>
 
 <script setup lang="ts">
+import { inAtomic } from '@/atomic/runtime';
 import CloudStatusModal from '@/components/modals/CloudStatusModal.vue';
 import ErrorReportsModal from '@/components/modals/ErrorReportsModal.vue';
 import SettingsModal from '@/components/modals/SettingsModal.vue';

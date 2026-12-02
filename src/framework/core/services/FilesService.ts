@@ -5,6 +5,22 @@ import type { DBSchema, IDBPDatabase, IDBPTransaction } from 'idb';
 import Events from '@/framework/core/facades/Events';
 import Service from '@/framework/core/Service';
 import type { IService } from '@/framework/core/Service';
+import type AtomicFiles from '@/atomic/AtomicFiles';
+
+let atomicFiles: AtomicFiles | undefined;
+
+export function useAtomicFileStore(files: AtomicFiles): void {
+    atomicFiles = files;
+}
+
+export function dataUrl(blob: Blob): Promise<string> {
+    return new Promise((resolve, reject) => {
+        const reader = new FileReader;
+        reader.onload = () => resolve(String(reader.result));
+        reader.onerror = () => reject(reader.error);
+        reader.readAsDataURL(blob);
+    });
+}
 
 interface State {}
 
@@ -33,6 +49,10 @@ export default class FilesService extends Service<State> {
     // TODO remove tmp:// files on bootup
 
     public async get(url: string): Promise<FileRecord | null> {
+        if (atomicFiles) {
+            return atomicFiles.get(url);
+        }
+
         const connection = await this.connect();
         const record = await connection.get(STORE, url);
 
@@ -40,6 +60,10 @@ export default class FilesService extends Service<State> {
     }
 
     public async has(url: string): Promise<boolean> {
+        if (atomicFiles) {
+            return atomicFiles.has(url);
+        }
+
         const connection = await this.connect();
         const key = await connection.getKey(STORE, url);
 
@@ -47,18 +71,30 @@ export default class FilesService extends Service<State> {
     }
 
     public async getUrls(): Promise<string[]> {
+        if (atomicFiles) {
+            return atomicFiles.getUrls();
+        }
+
         const connection = await this.connect();
 
         return connection.getAllKeys(STORE);
     }
 
     public async store(url: string, mimeType: string, blob: Blob): Promise<void> {
+        if (atomicFiles) {
+            return atomicFiles.store(url, mimeType, blob);
+        }
+
         const connection = await this.connect();
 
         await connection.put(STORE, { url, mimeType, blob });
     }
 
     public async rename(url: string, newUrl: string): Promise<void> {
+        if (atomicFiles) {
+            return atomicFiles.rename(url, newUrl);
+        }
+
         const transaction = await this.transaction('readwrite');
         const record = await transaction.store.get(url);
 
@@ -73,12 +109,20 @@ export default class FilesService extends Service<State> {
     }
 
     public async delete(url: string): Promise<void> {
+        if (atomicFiles) {
+            return atomicFiles.delete(url);
+        }
+
         const connection = await this.connect();
 
         await connection.delete(STORE, url);
     }
 
     public async deleteAll(): Promise<void> {
+        if (atomicFiles) {
+            return atomicFiles.deleteAll();
+        }
+
         const transaction = await this.transaction('readwrite');
         const urls = await transaction.store.getAllKeys();
 

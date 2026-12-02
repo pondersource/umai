@@ -7,6 +7,7 @@ import {
     stringToSlug,
     urlParse,
     urlResolve,
+    uuid,
 } from '@noeldemartin/utils';
 import { SolidDocument } from 'soukai-solid';
 import type { JsonLD, SolidDocumentPermission } from '@noeldemartin/solid-utils';
@@ -14,6 +15,7 @@ import type { Relation } from 'soukai';
 import type { RouteLocationRaw } from 'vue-router';
 import type { SolidBelongsToManyRelation } from 'soukai-solid';
 
+import { atomicStore, inAtomic } from '@/atomic/runtime';
 import Cookbook from '@/services/facades/Cookbook';
 import RecipeInstructionsStep from '@/models/RecipeInstructionsStep';
 import RecipesList from '@/models/RecipesList';
@@ -160,11 +162,23 @@ export default class Recipe extends Model {
         return jsonld;
     }
 
-    public download(options: Partial<RecipeExportOptions> = {}): void {
-        const name = this.slug ?? 'recipe';
-        const jsonld = this.toExternalJsonLD(options);
+    public async download(options: Partial<RecipeExportOptions> = {}): Promise<void> {
+        const name = inAtomic ? stringToSlug(this.name) || 'recipe' : this.slug ?? 'recipe';
+        const filename = `${name}.json`;
+        const contents = JSON.stringify(this.toExternalJsonLD(options));
+        const type = 'application/json';
 
-        downloadFile(`${name}.json`, JSON.stringify(jsonld), 'application/json');
+        if (inAtomic) {
+            if (!atomicStore.ui?.download) {
+                throw new Error('This Atomic host cannot save files here. Copy the JSON-LD from this dialog.');
+            }
+
+            await atomicStore.ui.download(new Blob([contents], { type }), filename);
+
+            return;
+        }
+
+        downloadFile(filename, contents, type);
     }
 
     public async updatePublicPermissions(permissions: SolidDocumentPermission[]): Promise<void> {
@@ -178,7 +192,11 @@ export default class Recipe extends Model {
     }
 
     protected newUrl(documentUrl?: string, resourceHash?: string): string {
-        documentUrl = documentUrl ?? urlResolve(this.static('collection'), stringToSlug(this.name) || shortId());
+        if (!documentUrl) {
+            const slug = stringToSlug(this.name) || shortId();
+            documentUrl = urlResolve(this.static('collection'), inAtomic ? `${slug}-${uuid()}` : slug);
+        }
+
         resourceHash = resourceHash ?? this.static('defaultResourceHash');
 
         return `${documentUrl}#${resourceHash}`;

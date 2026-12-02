@@ -38,7 +38,7 @@
             />
             <hr>
         </template>
-        <div class="p-4">
+        <div v-if="!inAtomic" class="p-4">
             <CoreToggle
                 v-model="$config.useProxy"
                 :label="$t('settings.proxy')"
@@ -62,6 +62,7 @@
 </template>
 
 <script setup lang="ts">
+import { inAtomic } from '@/atomic/runtime';
 import Lang from '@/framework/core/facades/Lang';
 import { defineSelectOption } from '@/framework/components/headless/HeadlessSelect';
 

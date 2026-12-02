@@ -45,7 +45,7 @@ declare module '@/framework/core/services/EventsService' {
 }
 
 export type BootstrapApplicationOptions = Partial<{
-    selector: string;
+    selector: string | Element;
     plugins: Plugin[];
     components: Record<string, Component>;
     directives: Record<string, Directive>;
@@ -100,7 +100,11 @@ export async function bootstrapApplication(
 
     Events.emit('application-mounted');
 
-    tap(document.getElementById('splash') as HTMLElement, async splash => {
+    tap(document.getElementById('splash'), async splash => {
+        if (!splash) {
+            return;
+        }
+
         if (window.getComputedStyle(splash).opacity !== '0') {
             splash.style.opacity = '0';
 

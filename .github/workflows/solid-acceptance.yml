@@ -42,8 +42,47 @@ jobs:
           name: playwright-results-${{ matrix.build }}
           path: acceptance/test-results/
 
+  atomic-cookbook:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.23.3'
+      - run: npm ci
+        env:
+          CYPRESS_INSTALL_BINARY: '0'
+      - run: npm install --prefix acceptance --no-package-lock --ignore-scripts
+      - run: npx --prefix acceptance playwright install --with-deps chromium
+      - run: npm run build:atomic
+        env:
+          VITE_APP_DOMAIN: https://umai.pondersource.com
+      - run: npm --prefix acceptance run test:atomic
+      - name: Record catalog integrity
+        run: |
+          test "$(wc -c < atomic-dist/umai-0.2.0.js)" -le 4194304
+          printf 'sha256-%s\n' "$(openssl dgst -sha256 -binary atomic-dist/umai-0.2.0.js | openssl base64 -A)" > atomic-dist/umai-0.2.0.integrity
+          cat atomic-dist/umai-0.2.0.integrity >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: umai-atomic-${{ github.run_id }}-${{ github.run_attempt }}
+          path: atomic-dist/
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: playwright-atomic-results
+          path: acceptance/test-results/
+
+  real-atomic-host:
+    needs: atomic-cookbook
+    uses: pondersource/unhosted-app-test-suite/.github/workflows/atomic.yml@588cdc57fb431d5add91e5f2ba7cfb447f5467d3
+    with:
+      artifact: umai-atomic-${{ github.run_id }}-${{ github.run_attempt }}
+      bundle: umai-0.2.0.js
+      spec: acceptance/atomic-real-host.spec.ts
+
   build:
-    needs: recipe-sync
+    needs: [recipe-sync, atomic-cookbook]
     runs-on: ubuntu-latest
     outputs:
       artifact_name: github-pages-${{ github.run_id }}-${{ github.run_attempt }}
@@ -62,6 +101,10 @@ jobs:
           printf '%s\n' umai.pondersource.com > dist/CNAME
           cp -R atomic dist/
           touch dist/.nojekyll
+      - uses: actions/download-artifact@v4
+        with:
+          name: umai-atomic-${{ github.run_id }}-${{ github.run_attempt }}
+          path: dist/atomic
       - uses: actions/upload-pages-artifact@v3
         with:
           name: github-pages-${{ github.run_id }}-${{ github.run_attempt }}

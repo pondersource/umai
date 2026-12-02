@@ -1,3 +1,4 @@
+import { fetchAtomicDocument, inAtomic } from '@/atomic/runtime';
 import App from '@/framework/core/facades/App';
 import { FormInputType, reactiveForm } from '@/framework/forms';
 import type { MagicForm } from '@/framework/forms';
@@ -44,6 +45,13 @@ export function useUrlForm(modal: IWebImportModal): {
         try {
             const url = form.url;
             const proxyUrl = form.useProxy ? form.proxyUrl : false;
+
+            if (inAtomic) {
+                const result = await fetchAtomicDocument(url);
+                await modal.parseWebsite(result.url, result.text);
+
+                return;
+            }
 
             Config.updateProxy(form.useProxy, form.proxyUrl);
 

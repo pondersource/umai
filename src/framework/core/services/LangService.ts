@@ -1,10 +1,11 @@
-import { Storage, arrayUnique, stringCapitalize, stringMatch, tap } from '@noeldemartin/utils';
+import { arrayUnique, stringCapitalize, stringMatch, tap } from '@noeldemartin/utils';
 import { watch } from 'vue';
 import type { LocaleMessages, VueMessageType } from 'vue-i18n';
 
 import Events from '@/framework/core/facades/Events';
 import I18n from '@/framework/core/facades/I18n';
 import Service from '@/framework/core/Service';
+import Storage from '@/framework/storage';
 
 import localesDisplayNames from '@/lang/locales.json';
 
@@ -101,7 +102,7 @@ export default class LangService extends Service {
         }
 
         return tap(navigator.languages.find(locale => this.locales.includes(locale)) ?? 'en', defaultLocale => {
-            Storage.set(DEFAULT_LOCALE_STORAGE_KEY, defaultLocale);
+            Storage.set(DEFAULT_LOCALE_STORAGE_KEY, defaultLocale, false);
         });
     }
 

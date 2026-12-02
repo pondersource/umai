@@ -1,3 +1,4 @@
+import { inAtomic } from '@/atomic/runtime';
 import Files from '@/framework/core/facades/Files';
 import Service from '@/framework/core/Service';
 import type { IService } from '@/framework/core/Service';
@@ -16,12 +17,14 @@ export default class BrowserService extends Service<State> {
 
     protected async boot(): Promise<void> {
         await super.boot();
-        await this.initIndexedDBSupport();
+        if (!inAtomic) {
+            await this.initIndexedDBSupport();
+        }
     }
 
     protected getInitialState(): State {
         return {
-            supportsIndexedDB: null,
+            supportsIndexedDB: inAtomic ? true : null,
             supportsSharing: 'share' in navigator,
             supportsPrinting: 'print' in window,
             supportsWakeLocking: 'wakeLock' in navigator,

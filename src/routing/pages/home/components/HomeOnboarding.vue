@@ -46,6 +46,7 @@
                         <span class="ml-2">{{ $t('home.onboarding.createRecipe') }}</span>
                     </CoreButton>
                     <CoreButton
+                        v-if="!inAtomic"
                         secondary
                         tinted
                         color="brand-solid"
@@ -59,6 +60,7 @@
                         <span class="ml-2">{{ $t('home.onboarding.loginWithSolid') }}</span>
                     </CoreButton>
                     <CoreLink
+                        v-if="!inAtomic"
                         secondary
                         color="brand-solid"
                         class="mt-1.5 text-xs"
@@ -78,6 +80,7 @@
 </template>
 
 <script setup lang="ts">
+import { inAtomic } from '@/atomic/runtime';
 import { translate } from '@/framework/utils/translate';
 import { useRouteState } from '@/framework/utils/vue';
 
