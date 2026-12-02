@@ -73,6 +73,14 @@ jobs:
           name: playwright-atomic-results
           path: acceptance/test-results/
 
+  real-atomic-host:
+    needs: atomic-cookbook
+    uses: pondersource/unhosted-app-test-suite/.github/workflows/atomic.yml@588cdc57fb431d5add91e5f2ba7cfb447f5467d3
+    with:
+      artifact: umai-atomic-${{ github.run_id }}-${{ github.run_attempt }}
+      bundle: umai-0.2.0.js
+      spec: acceptance/atomic-real-host.spec.ts
+
   build:
     needs: [recipe-sync, atomic-cookbook]
     runs-on: ubuntu-latest
