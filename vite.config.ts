@@ -161,6 +161,7 @@ export default defineConfig(({ mode }) => {
             },
         },
         define: {
+            __UMAI_ATOMIC_BUILD__: JSON.stringify(isAtomic),
             'process.env': {
                 VUE_APP_VERSION: version,
                 VUE_APP_SOURCE_URL: sourceUrl,

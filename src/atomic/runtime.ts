@@ -1,6 +1,8 @@
 import type { AtomicStore } from './AtomicStore';
 
-export const inAtomic = import.meta.env.MODE === 'atomic';
+declare const __UMAI_ATOMIC_BUILD__: boolean;
+
+export const inAtomic = typeof __UMAI_ATOMIC_BUILD__ !== 'undefined' && __UMAI_ATOMIC_BUILD__;
 export let atomicStore: AtomicStore;
 
 export function setAtomicStore(store: AtomicStore): void {
