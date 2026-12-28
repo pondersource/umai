@@ -77,7 +77,10 @@ test('a recipe is saved, edited and removed in the storage', async ({ page, stor
     await expect(page.getByRole('main').getByText('Miso broth', { exact: true })).toBeVisible();
     await expect.poll(() => saved(storage, 'ramen')).toContain('<https://schema.org/recipeIngredient> "Miso broth"');
 
-    await page.getByRole('button', { name: 'Edit', exact: true }).click();
+    // While the page changes, the old and the new one can both be there.
+    const edit = page.getByRole('button', { name: 'Edit', exact: true });
+    await expect(edit).toHaveCount(1);
+    await edit.click();
     await page.getByRole('button', { name: 'Delete', exact: true }).click();
     await page.getByRole('button', { name: 'Yes, delete recipe', exact: true }).click();
     await expect(page.getByText('Create your first recipe')).toBeVisible();
