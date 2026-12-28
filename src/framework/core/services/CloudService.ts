@@ -178,7 +178,10 @@ export default class CloudService extends Service<State, ComputedState> {
 
         Auth.authenticator && this.initializeEngine(Auth.authenticator);
 
-        Events.on('login', ({ authenticator }) => this.initializeEngine(authenticator));
+        Events.on('login', ({ authenticator }) => {
+            this.initializeEngine(authenticator);
+            this.setState({ status: CloudStatus.Online });
+        });
         Events.on('logout', () => this.setState({
             status: CloudStatus.Disconnected,
             dirtyFileUrls: {},

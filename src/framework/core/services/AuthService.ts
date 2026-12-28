@@ -368,7 +368,8 @@ export default class AuthService extends Service<State, ComputedState> {
     }
 
     private async startupReconnect(): Promise<void> {
-        if (!this.reconnectOnStartup()) {
+        // This session is restored by remoteStorage.js, maybe later. Waiting here for a login would block the app.
+        if (this.previousSession?.authenticator === 'remoteStorage' || !this.reconnectOnStartup()) {
             return;
         }
 
