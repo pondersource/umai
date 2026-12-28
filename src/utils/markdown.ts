@@ -47,6 +47,11 @@ function singleLine(text: string): string {
     return text.split('\n').join(' ');
 }
 
+/** Shows text that people wrote as it is, also when it looks like markdown. */
+export function escapeMarkdown(text: string): string {
+    return text.replace(/[!-/:-@[-`{-~]/g, '\\$&');
+}
+
 export interface CoreLinkAttributes {
     url: string;
     text: string;

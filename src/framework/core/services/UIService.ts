@@ -105,6 +105,8 @@ export interface RunOperationOptions {
 export interface SnackbarOptions {
     actions: SnackbarAction[];
     style: SnackbarStyle;
+    /** Stay until someone answers. */
+    persistent: boolean;
 }
 
 export const enum ApplicationComponent {
@@ -246,9 +248,15 @@ export default class UIService extends Service<State, ComputedState> {
             ],
         });
 
-        setTimeout(() => this.hideSnackbar(snackbar.id), 5000);
+        options.persistent || setTimeout(() => this.hideSnackbar(snackbar.id), 5000);
 
         return snackbar.id;
+    }
+
+    public updateSnackbar(id: string, updates: Partial<Omit<Snackbar, 'id'>>): void {
+        this.setState({
+            snackbars: this.snackbars.map(snackbar => snackbar.id === id ? { ...snackbar, ...updates } : snackbar),
+        });
     }
 
     public hideSnackbar(id: string): void {

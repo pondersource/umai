@@ -32,12 +32,23 @@ import Events from '@/framework/core/facades/Events';
 import Files from '@/framework/core/facades/Files';
 import Network from '@/framework/core/facades/Network';
 import Service from '@/framework/core/Service';
+import { getLocalChanges, isLost } from '@/framework/cloud/local_changes';
 import { getLocalClass, getRemoteClass } from '@/framework/cloud/remote_helpers';
 import { translate } from '@/framework/utils/translate';
 import type Authenticator from '@/framework/auth/Authenticator';
+import type { LocalChange } from '@/framework/cloud/local_changes';
 import type { ComputedStateDefinitions, IService } from '@/framework/core/Service';
 
 import Viewer from '@/services/facades/Viewer';
+
+declare module '@/framework/core/services/EventsService' {
+
+    export interface EventsPayload {
+        'local-changes-lost': { model: SolidModel; changes: LocalChange[] };
+        'model-deleted-remotely': { model: SolidModel; dirty: boolean };
+    }
+
+}
 
 export enum CloudStatus {
     Offline = 'offline',
@@ -384,6 +395,10 @@ export default class CloudService extends Service<State, ComputedState> {
                 const localModel = localModels.get(remoteModel.resourceUrl);
 
                 if (localModel) {
+                    await Events.emit('model-deleted-remotely', {
+                        model: localModel,
+                        dirty: localModel.url in this.localModelUpdates,
+                    });
                     await localModel.delete();
 
                     synchronizedModelUrls.add(remoteModel.resourceUrl);
@@ -393,6 +408,7 @@ export default class CloudService extends Service<State, ComputedState> {
             }
 
             const localModel = this.getLocalModel(remoteModel, localModels);
+            const localChanges = getLocalChanges(localModel, remoteModel);
 
             await SolidModel.synchronize(localModel, remoteModel);
             await this.reconcileInconsistencies(localModel, remoteModel);
@@ -400,6 +416,12 @@ export default class CloudService extends Service<State, ComputedState> {
 
             localModels.add(localModel);
             synchronizedModelUrls.add(localModel.url);
+
+            const lostChanges = localChanges.filter(isLost);
+
+            if (lostChanges.length > 0) {
+                await Events.emit('local-changes-lost', { model: localModel, changes: lostChanges });
+            }
         }
 
         for (const [url, localModel] of localModels) {
