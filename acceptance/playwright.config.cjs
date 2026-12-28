@@ -8,6 +8,6 @@ module.exports = defineConfig({
         ...(!process.env.ACCEPTANCE_URL ? [{ command: process.env.ACCEPTANCE_BUILD === 'production'
             ? 'node acceptance/serve.cjs'
             : 'npm run dev -- --port 5001 --strictPort', cwd: '..', url: 'http://localhost:5001' }] : []),
-        { command: 'node pod-server.cjs', url: 'http://localhost:4000' },
+        ...(!process.env.STUB_ONLY ? [{ command: 'node pod-server.cjs', url: 'http://localhost:4000' }] : []),
     ],
 });

@@ -77,7 +77,8 @@ const { recipe } = defineProps({
     recipe: requiredObjectProp<Recipe>(),
 });
 
-const moduleStorage = window.ponderStorage;
+// Recipes in their original place in a Pod are shared by changing who can read them.
+const moduleStorage = window.ponderStorage.api.nativeSolidDocuments ? null : window.ponderStorage;
 let publicUrl = $ref<string | undefined>();
 let sharing = $ref(false);
 let sharingError = $ref('');
@@ -87,6 +88,7 @@ onMounted(async () => {
     }
 });
 async function publishRecipe() {
+    if (!moduleStorage) return;
     sharing = true;
     sharingError = '';
     try {
@@ -99,6 +101,7 @@ async function publishRecipe() {
     }
 }
 async function removePublicCopy() {
+    if (!moduleStorage) return;
     sharing = true;
     sharingError = '';
     try {

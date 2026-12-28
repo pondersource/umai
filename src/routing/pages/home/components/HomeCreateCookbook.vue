@@ -71,7 +71,7 @@ import type { IFocusable } from '@/framework/components/headless';
 import Cookbook from '@/services/facades/Cookbook';
 import CookbookExistsError from '@/services/errors/cookbook-exists-error';
 
-const moduleStorage = !!window.ponderStorage;
+const moduleStorage = !window.ponderStorage.api.nativeSolidDocuments;
 let processing = $ref(false);
 const form = reactiveForm({
     name: {

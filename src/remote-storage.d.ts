@@ -4,6 +4,8 @@ declare global {
         ponderStorage: {
             fetch: typeof fetch;
             api: {
+                /** True while a Solid Pod's original documents are open, instead of the module's own copy. */
+                nativeSolidDocuments?: boolean;
                 root: string;
                 getPublicURL(url: string): Promise<string | undefined>;
                 publish(url: string, related?: string[]): Promise<string>;

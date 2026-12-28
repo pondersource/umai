@@ -376,14 +376,19 @@ export default class CookbookService extends Service<State, ComputedState> {
                 ?? await this.findCookbookInTypeIndex(user.publicTypeIndexUrl)
                 ?? null;
         } catch (error) {
-            // TODO check that error was NetworkRequestError
-            if (!refreshStaleProfile)
+            if (refreshStaleProfile) {
+                await Auth.refreshUserProfile();
+
+                return this.findCookbook(false);
+            }
+
+            // Other apps use this index too, so only replace one that is really gone.
+            if (!(error instanceof Error) || error.name !== 'NotFoundError')
                 throw error;
 
-            await Auth.refreshUserProfile();
             await Auth.createPrivateTypeIndex();
 
-            return this.findCookbook(false);
+            return null;
         }
     }
 
