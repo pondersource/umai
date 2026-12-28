@@ -17,6 +17,7 @@ export default class RecipesCloudHandler implements CloudHandler<Recipe> {
 
     public async initialize(): Promise<void> {
         Cookbook.cookbook.onResolve(() => this.active = true);
+        Cookbook.cookbook.onReset(() => this.active = false);
         Cookbook.cookbook.onReject(() => this.active = false);
     }
 

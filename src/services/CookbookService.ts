@@ -202,11 +202,10 @@ export default class CookbookService extends Service<State, ComputedState> {
             return;
         }
 
-        await this.loadCookbook();
-        await this.loadRecipes();
-        await this.enqueueFileUploads();
-
+        // Some storages connect without leaving the page, or only restore their session after the app started.
         Events.on('login', async session => {
+            await this.booted;
+
             // TODO this should be refactored, because technically the cookbook is already loaded (it's just the local
             // one, not the remote, that's why this works now). Instead we should migrate both the local cookbook and
             // the recipes to match the remote declarations.
@@ -214,7 +213,21 @@ export default class CookbookService extends Service<State, ComputedState> {
 
             RecipesList.setEngine(session.authenticator.engine);
             SolidTypeRegistration.setEngine(session.authenticator.engine);
+
+            if (this.isLocal) {
+                // The storage has no cookbook yet, so ask to create one like when the app starts with a session.
+                this.cookbook.reset();
+
+                return;
+            }
+
+            await Cloud.booted;
+            await (Cloud.startupSync && Cloud.sync());
         });
+
+        await this.loadCookbook();
+        await this.loadRecipes();
+        await this.enqueueFileUploads();
 
         Events.on('logout', async () => {
             this.cookbook.reset();
