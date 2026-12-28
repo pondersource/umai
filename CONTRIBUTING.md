@@ -1,7 +1,33 @@
 # Contributing
 
-I am open to contributions, but if you're thinking on some big feature or refactor, you should open an issue to discuss it first. That will increase the chances of it getting merged, and it will prevent you from wasting your time if it's something I'm not willing to integrate. You can also open a draft PR if you want to support your idea with some code, even if it's not finished yet.
+This repository is a Ponder Source fork of an open source app. It adds, among
+other things, a version of the app that runs in an Atomic drive. All our app
+forks use this same guide. The upstream project may have a different one.
 
-If you're just proposing a small change or fix, you probably don't need to discuss anything, just open a PR :).
+## Here or upstream
 
-If you want to contribute translations, read the [translations contribution guide](./docs/contribute-translations.md).
+- **Changes to what Ponder Source added**, such as the Atomic version, the
+  storage providers or our deployment, belong here.
+- **Changes to the original app** are usually better sent to the upstream
+  project, by you and under its own rules, so that all its users benefit.
+  [APP_NOTES.md](APP_NOTES.md) says where that project is.
+
+## Making a change
+
+1. Create a branch from the latest default branch of this repository.
+2. Make the change, with a test where the app has tests for that part.
+3. Run the checks listed in [APP_NOTES.md](APP_NOTES.md).
+4. Open a pull request against this repository. GitHub may suggest the upstream
+   repository as the base, so check that before you submit.
+
+Agents also follow [AGENTS.md](AGENTS.md).
+
+## Commit messages
+
+Say what changed and why. Some forks check the format of commit messages;
+[APP_NOTES.md](APP_NOTES.md) says so where that is the case.
+
+## License
+
+Your contribution is covered by the license of this repository. Keep the
+existing license files and credits.
