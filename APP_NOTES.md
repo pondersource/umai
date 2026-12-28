@@ -20,3 +20,6 @@ Run `npm ci` with the Node.js version that `.github/workflows/ci.yml` uses.
 - `npm run build`
 - `npm --prefix acceptance test` for syncing and the Atomic version;
   `.github/workflows/solid-acceptance.yml` shows the setup
+- `npm --prefix acceptance run test:stub` runs only the browser tests that
+  replace rs.js with [acceptance/rs-stub](acceptance/rs-stub/README.md). They
+  need no storage server

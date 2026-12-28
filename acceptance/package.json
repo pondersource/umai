@@ -2,7 +2,8 @@
   "name": "umai-acceptance",
   "private": true,
   "scripts": {
-    "test": "playwright test"
+    "test": "playwright test",
+    "test:stub": "STUB_ONLY=1 playwright test cookbook.spec.cjs"
   },
   "devDependencies": {
     "@playwright/test": "1.65.1",
