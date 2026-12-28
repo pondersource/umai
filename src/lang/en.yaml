@@ -235,6 +235,15 @@ recipes:
   share: Share
   drag_instructions_a11y: Use ctrl + up/down to change instruction positions
 
+  conflict_changed: "**{name}** was also changed on another device. That version is shown now."
+  conflict_deleted: "**{name}** was deleted on another device, so it is no longer in your cookbook."
+  conflict_restored: "**{name}** was also changed on another device, so it is back in your cookbook."
+  conflict_bothCreated: "**{name}** was also created on another device. Both recipes are in your cookbook."
+  conflict_many: "**{count} recipes** were also changed on another device. Those versions are shown now."
+  conflict_useMine: "Use my version"
+  conflict_useAllMine: "Use my versions"
+  conflict_dismiss: "Dismiss"
+
   createFromUrl_notFound: The recipe at `{domain}` was not found.
   createFromUrl_retry: Retry
   create_a11y_title: Create new recipe

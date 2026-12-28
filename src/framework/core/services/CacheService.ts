@@ -33,6 +33,12 @@ export default class CacheService extends Service<State> {
         await cache.put(url, response);
     }
 
+    public async delete(url: string): Promise<void> {
+        const cache = await this.open();
+
+        await cache.delete(url);
+    }
+
     protected async open(): Promise<Cache> {
         if (!this.cache) {
             const cache = new PromisedValue<Cache>();

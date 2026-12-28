@@ -21,6 +21,7 @@ import { watch, watchEffect } from 'vue';
 
 import Auth from '@/framework/core/facades/Auth';
 import { objectProp, stringProp } from '@/framework/utils/vue';
+import { useEvent } from '@/framework/utils/composition/events';
 
 import Cookbook from '@/services/facades/Cookbook';
 import Files from '@/framework/core/facades/Files';
@@ -89,4 +90,8 @@ async function resolveSourceUrl(url: string): Promise<string | undefined> {
 
 watch($$(sourceUrl), () => failed = false);
 watchEffect(async () => (sourceUrl = imageUrl ? await resolveSourceUrl(imageUrl) : undefined));
+useEvent('remote-file-changed', async url => {
+    if (url === imageUrl)
+        sourceUrl = await resolveSourceUrl(url);
+});
 </script>

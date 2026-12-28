@@ -232,6 +232,15 @@ recipes:
   share: Compartir
   drag_instructions_a11y: Utiliza ctrl + up/down para cambiar la posición de las instrucciones
 
+  conflict_changed: "**{name}** también se ha modificado en otro dispositivo. Ahora se muestra esa versión."
+  conflict_deleted: "**{name}** se ha eliminado en otro dispositivo, así que ya no está en tu recetario."
+  conflict_restored: "**{name}** también se ha modificado en otro dispositivo, así que vuelve a estar en tu recetario."
+  conflict_bothCreated: "**{name}** también se ha creado en otro dispositivo. Ambas recetas están en tu recetario."
+  conflict_many: "**{count} recetas** también se han modificado en otro dispositivo. Ahora se muestran esas versiones."
+  conflict_useMine: "Usar mi versión"
+  conflict_useAllMine: "Usar mis versiones"
+  conflict_dismiss: "Descartar"
+
   createFromUrl_notFound: No se ha encontrado una receta en `{domain}`.
   createFromUrl_retry: Volver a intentarlo
   create_a11y_title: Crear nueva receta

@@ -1,8 +1,10 @@
 <template>
+    <!-- The storage widget has z-index 1000 and is in the same corner. -->
     <div
         aria-live="assertive"
-        class="flex fixed inset-0 z-60 items-end px-4 py-6 pointer-events-none sm:p-6"
+        class="flex fixed inset-0 items-end px-4 py-6 pointer-events-none sm:p-6"
         :class="{ 'bottom-16': $route.meta.pageFooter }"
+        style="z-index:1001"
     >
         <div class="flex flex-col items-center space-y-4 w-full sm:items-start">
             <transition-group

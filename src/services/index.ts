@@ -6,6 +6,7 @@ import AppLoadingModal from '@/components/modals/AppLoadingModal.vue';
 import Recipe from '@/models/Recipe';
 
 import Config from './facades/Config';
+import Conflicts from './facades/Conflicts';
 import Cookbook from './facades/Cookbook';
 import Kitchen from './facades/Kitchen';
 import Viewer from './facades/Viewer';
@@ -14,6 +15,7 @@ import RecipesCloudHandler from './cloud-handlers/recipes';
 
 const services = {
     $config: Config,
+    $conflicts: Conflicts,
     $cookbook: Cookbook,
     $kitchen: Kitchen,
     $viewer: Viewer,

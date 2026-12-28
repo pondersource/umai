@@ -1,7 +1,8 @@
 <template>
     <div
-        class="flex flex-row rounded-md shadow pointer-events-auto"
+        class="flex rounded-md shadow overflow-hidden pointer-events-auto"
         :class="{
+            'flex-col sm:flex-row': actions.length > 1,
             'bg-white text-gray-900': isInfo,
             'bg-red-200 text-red-800': isError,
         }"
@@ -9,19 +10,21 @@
         <div class="p-4">
             <slot />
         </div>
-        <button
-            v-for="(action, index) of actions"
-            :key="index"
-            type="button"
-            class="p-4 text-white rounded-r-md focus:outline-none focus:ring-offset-2 focus:ring-2"
-            :class="{
-                'bg-primary-600 hover:bg-primary-700 focus:ring-primary-700': isInfo,
-                'bg-red-500 hover:bg-red-600 focus:ring-red-600': isError,
-            }"
-            @click="action.handler(), $emit('hide')"
-        >
-            {{ action.text }}
-        </button>
+        <div v-if="actions.length > 0" class="flex shrink-0 divide-x divide-white/30">
+            <button
+                v-for="(action, index) of actions"
+                :key="index"
+                type="button"
+                class="flex-grow p-4 text-white focus:outline-none focus:ring-2 focus:ring-inset focus:ring-white"
+                :class="{
+                    'bg-primary-600 hover:bg-primary-700': isInfo,
+                    'bg-red-500 hover:bg-red-600': isError,
+                }"
+                @click="action.handler(), $emit('hide')"
+            >
+                {{ action.text }}
+            </button>
+        </div>
     </div>
 </template>
 

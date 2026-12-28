@@ -262,8 +262,8 @@
 </template>
 
 <script setup lang="ts">
-import { arrayFilter, arrayUnique, objectWithoutEmpty, range, tap } from '@noeldemartin/utils';
-import { nextTick, onMounted } from 'vue';
+import { arrayFilter, arrayUnique, objectWithoutEmpty, range, shortId, tap } from '@noeldemartin/utils';
+import { nextTick, onMounted, onUnmounted } from 'vue';
 import type { Attributes } from 'soukai';
 
 import App from '@/framework/core/facades/App';
@@ -302,54 +302,72 @@ let writingDescription = $ref<boolean>(false);
 let wasOnboarding = $ref<boolean>(App.isOnboarding);
 const instructionUrls: Record<string, string> = {};
 
+function getRecipeInputs() {
+    return {
+        name: recipe?.name ?? '',
+        description: recipe?.description ?? '',
+        imageUrl: recipe?.imageUrl ?? '',
+        servings: recipe?.servings ?? '',
+        prepTime: UI.renderDuration(recipe?.prepTime) ?? '',
+        cookTime: UI.renderDuration(recipe?.cookTime) ?? '',
+        ingredients: recipe?.sortedIngredients ?? [],
+        instructions: (recipe?.sortedInstructions ?? []).map(({ url, text }) => ({ url, text })),
+        externalUrls: recipe?.sortedExternalUrls ?? [],
+    };
+}
+
+function newInstructionValue({ url, text }: { url: string; text: string }) {
+    return tap(new CoreListItemValue(text), value => (instructionUrls[value.id] = url));
+}
+
+// What the form started with, or got from another device since then.
+let recipeInputs = getRecipeInputs();
+
 const form = reactiveForm({
     name: {
         type: FormInputType.String,
         rules: 'required',
-        default: recipe?.name ?? '',
+        default: recipeInputs.name,
     },
     description: {
         type: FormInputType.String,
-        default: recipe?.description ?? '',
+        default: recipeInputs.description,
     },
     imageUrl: {
         type: FormInputType.String,
-        default: recipe?.imageUrl ?? '',
+        default: recipeInputs.imageUrl,
     },
     servings: {
         type: FormInputType.String,
-        default: recipe?.servings ?? '',
+        default: recipeInputs.servings,
     },
     prepTime: {
         type: FormInputType.String,
-        default: UI.renderDuration(recipe?.prepTime) ?? '',
+        default: recipeInputs.prepTime,
     },
     cookTime: {
         type: FormInputType.String,
-        default: UI.renderDuration(recipe?.cookTime) ?? '',
+        default: recipeInputs.cookTime,
     },
     ingredients: {
         type: FormInputType.Object as FormObjectInput<CoreListItemValue>,
         multi: true,
-        default: (recipe?.sortedIngredients ?? []).map(name => new CoreListItemValue(name)),
+        default: recipeInputs.ingredients.map(name => new CoreListItemValue(name)),
     },
     instructions: {
         type: FormInputType.Object as FormObjectInput<CoreListItemValue>,
         multi: true,
-        default: (recipe?.sortedInstructions ?? []).map(
-            step => tap(
-                new CoreListItemValue(step.text),
-                value =>(instructionUrls[value.id] = step.url),
-            ),
-        ),
+        default: recipeInputs.instructions.map(newInstructionValue),
     },
     externalUrls: {
         type: FormInputType.Object as FormObjectInput<CoreListItemValue>,
         multi: true,
-        default: (recipe?.sortedExternalUrls ?? []).map(url => new CoreListItemValue(url)),
+        default: recipeInputs.externalUrls.map(url => new CoreListItemValue(url)),
     },
 });
 
+let submitting = false;
+const originalDocumentUrl = recipe?.exists() ? recipe.getDocumentUrl() : null;
 let recipeUrl = $ref<string | null>(null);
 const $description = $ref<IFocusable | null>(null);
 const $ingredients = $ref<IFocusable | null>(null);
@@ -439,6 +457,58 @@ function formatDuration(duration: string) {
     return isoDuration ? renderISO8601Duration(isoDuration) : duration;
 }
 
+/** Shows what changed on another device, and leaves what was already edited here as it is. */
+function refreshInputs() {
+    const previous = recipeInputs;
+    const current = recipeInputs = getRecipeInputs();
+
+    for (const name of ['name', 'description', 'imageUrl', 'servings', 'prepTime', 'cookTime'] as const) {
+        if (form[name] === previous[name] && current[name] !== previous[name])
+            form.input<string>(name)?.update(current[name]);
+    }
+
+    for (const name of ['ingredients', 'externalUrls'] as const) {
+        const added = current[name].filter(value => !previous[name].includes(value));
+        const removed = previous[name].filter(value => !current[name].includes(value));
+
+        if (added.length + removed.length === 0)
+            continue;
+
+        form.input(name)?.update([
+            ...form[name].filter(({ value }) => !removed.includes(value)),
+            ...added.map(value => new CoreListItemValue(value)),
+        ]);
+    }
+
+    refreshInstructions(previous.instructions, current.instructions);
+}
+
+function refreshInstructions(
+    previous: typeof recipeInputs.instructions,
+    current: typeof recipeInputs.instructions,
+) {
+    if (JSON.stringify(previous) === JSON.stringify(current))
+        return;
+
+    const isEdited = ({ id, value }: CoreListItemValue) =>
+        previous.find(({ url }) => url === instructionUrls[id])?.text !== value;
+
+    if (form.instructions.length === previous.length && !form.instructions.some(isEdited)) {
+        form.input('instructions')?.update(current.map(newInstructionValue));
+
+        return;
+    }
+
+    form.input('instructions')?.update([
+        ...form.instructions
+            .filter(item => isEdited(item) || current.some(({ url }) => url === instructionUrls[item.id]))
+            .map(item => isEdited(item)
+                ? item
+                : item.update(current.find(({ url }) => url === instructionUrls[item.id])?.text ?? item.value)),
+        ...current.filter(({ url }) => !previous.some(step => step.url === url)).map(newInstructionValue),
+    ]);
+}
+
 function getUpdatedRecipe() {
     const updatedAttributes = {
         name: form.name.trim(),
@@ -449,6 +519,16 @@ function getUpdatedRecipe() {
         ingredients: arrayUnique(arrayFilter(form.ingredients.map(({ value }) => value.trim()))),
         externalUrls: arrayUnique(arrayFilter(form.externalUrls.map(({ value }) => value.trim()))),
     };
+
+    if (originalDocumentUrl && !recipe?.exists()) {
+        // The recipe was deleted on another device. Its address can't be used again, so this becomes a new recipe.
+        Object.keys(instructionUrls).forEach(id => delete instructionUrls[id]);
+
+        return tap(
+            new Recipe(updatedAttributes),
+            copy => copy.mintUrl(`${originalDocumentUrl}-${shortId()}`, false),
+        );
+    }
 
     return recipe
         ? tap(recipe, recipe => recipe.setAttributes(updatedAttributes))
@@ -547,6 +627,8 @@ function pasteIngredient({ index, event }: { index: number; event: ClipboardEven
 }
 
 async function submit() {
+    submitting = true;
+
     const updatedRecipe = getUpdatedRecipe();
 
     await Promise.all([
@@ -561,7 +643,12 @@ async function submit() {
     emit('done', updatedRecipe);
 }
 
+const stopListening = Recipe.on('updated', updatedRecipe => {
+    submitting || !originalDocumentUrl || updatedRecipe.getDocumentUrl() !== originalDocumentUrl || refreshInputs();
+});
+
 onMounted(() => (wasOnboarding = App.isOnboarding));
+onUnmounted(() => stopListening());
 </script>
 
 <style>

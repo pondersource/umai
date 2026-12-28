@@ -16,8 +16,7 @@ const test = base.extend(fixtures).extend({
         });
     },
 });
-// On a narrower window the storage widget covers buttons of the app, see the last test.
-test.use({ rsScript: '**/storage/rs.js', serviceWorkers: 'block', viewport: { width: 1920, height: 1080 } });
+test.use({ rsScript: '**/storage/rs.js', serviceWorkers: 'block' });
 test.skip(!!process.env.ACCEPTANCE_URL, 'Tests the local build');
 
 function blockOutside(context, storage) {
@@ -173,11 +172,218 @@ test.describe('without a connection', () => {
         await expect(recipeLink(page, 'Paella')).toHaveCount(1);
     });
 
-    // The storage widget cannot be closed and covers "Add ingredients" here, and "Delete" once connected.
-    test.fixme('a recipe can be typed in on a laptop screen', async ({ page }) => {
+    test('the storage widget makes room for the app on a laptop screen', async ({ page, storage }) => {
         await page.setViewportSize({ width: 1280, height: 720 });
         await page.goto('/');
+        await expect(page.getByRole('button', { name: 'RemoteStorage', exact: true })).toBeVisible();
         await page.getByRole('button', { name: 'Create your first recipe', exact: true }).click();
         await createRecipe(page, 'Paella', 'Rice');
+
+        // It still opens from the app.
+        await cloudStatus(page, 'disconnected').click();
+        await page.getByRole('dialog').getByRole('button', { name: 'Connect storage', exact: true }).click();
+        await connect(page, storage);
+        await createCookbook(page);
+        await expect(page.locator('.rs-widget')).toHaveClass(/rs-closed/);
+        // While the recipe moves to the storage, it can show twice.
+        await expect.poll(() => saved(storage, 'paella')).toContain('Rice');
+        await expect(cloudStatus(page, 'online')).toBeVisible();
+        await expect(recipeLink(page, 'Paella')).toHaveCount(1);
+        await recipeLink(page, 'Paella').click();
+        await page.getByRole('button', { name: 'Edit', exact: true }).click();
+        await page.getByRole('button', { name: 'Delete', exact: true }).click();
+        await expect(page.getByRole('button', { name: 'Yes, delete recipe', exact: true })).toBeVisible();
+    });
+});
+
+test.describe('changes on two devices', () => {
+    let other;
+
+    const useMine = page => page.getByRole('button', { name: 'Use my version', exact: true });
+    const dismiss = page => page.getByRole('button', { name: 'Dismiss', exact: true });
+    const main = page => page.getByRole('main');
+
+    /** Keeps a device from reaching the storage, without affecting the other device. */
+    const goOffline = page => page.evaluate(() => { window.ponderStorage.rs.startSync = async () => undefined; });
+    const goOnline = page => page.evaluate(() => {
+        delete window.ponderStorage.rs.startSync;
+        return window.ponderStorage.rs.startSync();
+    });
+
+    async function openForm(page) {
+        const edit = page.getByRole('button', { name: 'Edit', exact: true });
+        await expect(edit).toHaveCount(1);
+        await edit.click();
+    }
+
+    async function edit(page, label, value) {
+        await openForm(page);
+        await page.getByLabel(label).fill(value);
+        await page.getByRole('button', { name: 'Save', exact: true }).click();
+        await expect(page.getByRole('button', { name: 'Edit', exact: true })).toHaveCount(1);
+        await expect(main(page).getByText(value, { exact: true }).first()).toBeVisible();
+        await expect(cloudStatus(page, 'online')).toBeVisible();
+    }
+
+    async function deleteRecipe(page) {
+        await openForm(page);
+        await page.getByRole('button', { name: 'Delete', exact: true }).click();
+        await page.getByRole('button', { name: 'Yes, delete recipe', exact: true }).click();
+        await expect(page.getByText('Create your first recipe')).toBeVisible();
+        await expect(cloudStatus(page, 'online')).toBeVisible();
+    }
+
+    test.beforeEach(async ({ page, storage, newDevice }) => {
+        await page.goto('/');
+        await createCookbook(page);
+        await createRecipe(page, 'Pisto', 'Tomatoes');
+        await expect.poll(() => saved(storage, 'pisto')).toContain('Tomatoes');
+        other = await newDevice();
+        await other.goto('/');
+        for (const device of [page, other]) await recipeLink(device, 'Pisto').click();
+    });
+
+    test('a change shows at once, also in an open form', async ({ page, storage }) => {
+        await openForm(page);
+        await page.getByLabel('Recipe name').fill('Pisto manchego');
+        await edit(other, 'Recipe ingredient #1', 'Ripe tomatoes');
+
+        await expect(page.getByLabel('Recipe ingredient #1')).toHaveValue('Ripe tomatoes');
+        await expect(page.getByLabel('Recipe name')).toHaveValue('Pisto manchego');
+        await page.getByRole('button', { name: 'Save', exact: true }).click();
+        await expect.poll(() => saved(storage, 'pisto')).toContain('<https://schema.org/name> "Pisto manchego"');
+        expect(saved(storage, 'pisto')).toContain('<https://schema.org/recipeIngredient> "Ripe tomatoes"');
+
+        await expect(main(other).getByText('Pisto manchego', { exact: true }).first()).toBeVisible();
+        await expect(dismiss(page)).toHaveCount(0);
+        await expect(dismiss(other)).toHaveCount(0);
+    });
+
+    test('an edit that was replaced elsewhere can be put back', async ({ page, storage }) => {
+        await goOffline(page);
+        await edit(page, 'Recipe name', 'Pisto de la abuela');
+        await edit(other, 'Recipe name', 'Pisto *manchego*');
+        await goOnline(page);
+
+        await expect(page.getByText('Pisto *manchego* was also changed on another device. That version is shown now.')).toBeVisible();
+        await expect(main(page).getByText('Pisto *manchego*', { exact: true }).first()).toBeVisible();
+        await expect.poll(() => saved(storage, 'pisto')).toContain('<https://schema.org/name> "Pisto *manchego*"');
+        await expect(dismiss(other)).toHaveCount(0);
+
+        // On a phone, the storage widget must not cover the notice.
+        await page.setViewportSize({ width: 390, height: 844 });
+        await useMine(page).click();
+        await expect(useMine(page)).toHaveCount(0);
+        await expect(main(page).getByText('Pisto de la abuela', { exact: true }).first()).toBeVisible();
+        await expect.poll(() => saved(storage, 'pisto')).toContain('<https://schema.org/name> "Pisto de la abuela"');
+        await expect(main(other).getByText('Pisto de la abuela', { exact: true }).first()).toBeVisible();
+        await expect(dismiss(other)).toHaveCount(0);
+
+        await page.reload();
+        await expect(main(page).getByText('Pisto de la abuela', { exact: true }).first()).toBeVisible();
+    });
+
+    test('edits of different parts of a recipe are both kept', async ({ page, storage }) => {
+        await goOffline(page);
+        await edit(page, 'Recipe name', 'Pisto manchego');
+        await edit(other, 'Recipe ingredient #1', 'Ripe tomatoes');
+        await goOnline(page);
+
+        for (const device of [page, other]) {
+            await expect(main(device).getByText('Pisto manchego', { exact: true }).first()).toBeVisible();
+            await expect(main(device).getByText('Ripe tomatoes', { exact: true })).toBeVisible();
+            await expect(main(device).getByText('Tomatoes', { exact: true })).toHaveCount(0);
+            await expect(dismiss(device)).toHaveCount(0);
+        }
+        expect(saved(storage, 'pisto')).toContain('<https://schema.org/name> "Pisto manchego"');
+        expect(saved(storage, 'pisto')).toContain('<https://schema.org/recipeIngredient> "Ripe tomatoes"');
+    });
+
+    test('a recipe that was deleted elsewhere disappears and can be put back', async ({ page, storage }) => {
+        await goOffline(page);
+        await edit(page, 'Recipe name', 'Pisto manchego');
+        await deleteRecipe(other);
+        await goOnline(page);
+
+        await expect(page.getByText('Pisto manchego was deleted on another device, so it is no longer in your cookbook.')).toBeVisible();
+        await expect(page.getByText('Create your first recipe')).toBeVisible();
+        expect(saved(storage, 'pisto')).not.toContain('Pisto');
+
+        await useMine(page).click();
+        for (const device of [page, other]) await recipeLink(main(device), 'Pisto manchego').click();
+        await expect(main(other).getByText('Tomatoes', { exact: true })).toBeVisible();
+    });
+
+    test('a recipe that was deleted elsewhere without an edit here just disappears', async ({ page }) => {
+        await deleteRecipe(other);
+        await expect(page.getByText('Create your first recipe')).toBeVisible();
+        await expect(dismiss(page)).toHaveCount(0);
+    });
+
+    test('a recipe that another app removed from the storage disappears', async ({ page, storage }) => {
+        await storage.remove(storage.paths('/recipes/_rs/resources/').find(path => storage.json(path).url.endsWith('/cookbook/pisto')));
+        await expect(page.getByText('Create your first recipe')).toBeVisible();
+        await expect(cloudStatus(page, 'online')).toBeVisible();
+        expect(saved(storage, 'pisto')).toBeUndefined();
+    });
+
+    test('a form of a recipe that was deleted elsewhere is saved as a new recipe', async ({ page, storage }) => {
+        await openForm(page);
+        await page.getByLabel('Recipe name').fill('Pisto manchego');
+        await deleteRecipe(other);
+        await expect.poll(() => saved(storage, 'pisto')).not.toContain('Pisto');
+        await expect(cloudStatus(page, 'online')).toBeVisible();
+        await page.getByRole('button', { name: 'Create recipe', exact: true }).click();
+        await recipeLink(other, 'Pisto manchego').click();
+        await expect(main(other).getByText('Tomatoes', { exact: true })).toBeVisible();
+    });
+
+    test('a recipe that was deleted here and changed elsewhere comes back', async ({ page, storage }) => {
+        await goOffline(page);
+        await deleteRecipe(page);
+        await edit(other, 'Recipe name', 'Pisto manchego');
+        await goOnline(page);
+
+        await expect(page.getByText('Pisto manchego was also changed on another device, so it is back in your cookbook.')).toBeVisible();
+        await expect(recipeLink(page, 'Pisto manchego')).toBeVisible();
+        await useMine(page).click();
+        for (const device of [page, other]) await expect(device.getByText('Create your first recipe')).toBeVisible();
+        expect(saved(storage, 'pisto')).not.toContain('Pisto');
+    });
+
+    test('two new recipes with the same name are both kept', async ({ page }) => {
+        await page.goto('/');
+        await other.goto('/');
+        await expect(cloudStatus(page, 'online')).toBeVisible();
+        await goOffline(page);
+        for (const [device, ingredient] of [[page, 'Broth'], [other, 'Noodles']]) {
+            await device.getByText('New recipe', { exact: true }).first().click();
+            await createRecipe(device, 'Ramen', ingredient);
+            await expect(cloudStatus(device, 'online')).toBeVisible();
+        }
+        await goOnline(page);
+        await expect(page.getByText('Ramen was also created on another device. Both recipes are in your cookbook.')).toBeVisible();
+        for (const device of [page, other]) await expect(recipeLink(device, 'Ramen')).toHaveCount(2);
+    });
+
+    test('several replaced edits share one notice, which can be dismissed', async ({ page }) => {
+        await page.goto('/');
+        await page.getByText('New recipe', { exact: true }).first().click();
+        await createRecipe(page, 'Ramen', 'Broth');
+        await other.goto('/');
+        await expect(recipeLink(other, 'Ramen')).toBeVisible();
+        await goOffline(page);
+        for (const [device, suffix] of [[page, 'mine'], [other, 'theirs']]) {
+            await recipeLink(device, 'Ramen').click();
+            await edit(device, 'Recipe name', 'Ramen ' + suffix);
+            await device.getByText('back to cookbook', { exact: true }).click();
+            await recipeLink(device, 'Pisto').click();
+            await edit(device, 'Recipe name', 'Pisto ' + suffix);
+        }
+        await goOnline(page);
+        await expect(page.getByText('2 recipes were also changed on another device. Those versions are shown now.')).toBeVisible();
+        await dismiss(page).click();
+        await expect(dismiss(page)).toHaveCount(0);
+        await expect(main(page).getByText('Pisto theirs', { exact: true }).first()).toBeVisible();
     });
 });

@@ -238,6 +238,15 @@ recipes:
   share: Compartir
   drag_instructions_a11y: Fes servir ctrl + up/down per canviar la posició de les instruccions
 
+  conflict_changed: "**{name}** també s'ha modificat en un altre dispositiu. Ara es mostra aquella versió."
+  conflict_deleted: "**{name}** s'ha eliminat en un altre dispositiu, així que ja no és al teu receptari."
+  conflict_restored: "**{name}** també s'ha modificat en un altre dispositiu, així que torna a ser al teu receptari."
+  conflict_bothCreated: "**{name}** també s'ha creat en un altre dispositiu. Les dues receptes són al teu receptari."
+  conflict_many: "**{count} receptes** també s'han modificat en un altre dispositiu. Ara es mostren aquelles versions."
+  conflict_useMine: "Utilitza la meva versió"
+  conflict_useAllMine: "Utilitza les meves versions"
+  conflict_dismiss: "Descarta"
+
   createFromUrl_notFound: No s'ha trobat cap recepta a `{domain}`.
   createFromUrl_retry: Tronar a intentar-ho
   create_a11y_title: Crear nova recepta
