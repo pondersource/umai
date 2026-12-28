@@ -1,5 +1,6 @@
 import { PromisedValue, arr, fail } from '@noeldemartin/utils';
 import { SolidEngine } from 'soukai-solid';
+import { fetchLoginUserProfile } from '@noeldemartin/solid-utils';
 import type { Closure, FluentArray, GetClosureArgs } from '@noeldemartin/utils';
 import type { Engine } from 'soukai';
 import type { Fetch } from 'soukai-solid';
@@ -52,6 +53,13 @@ export default abstract class Authenticator {
 
     public requireAuthenticatedFetch(): Fetch {
         return this.authenticatedFetch ?? fail('Authenticated fetch is not ready');
+    }
+
+    public async fetchUserProfile(webId: string): Promise<SolidUserProfile> {
+        const fetch = this.requireAuthenticatedFetch();
+
+        return await fetchLoginUserProfile(webId, { fetch, required: true })
+            ?? fail(`Could not read the profile of ${webId}`);
     }
 
     public addListener(listener: AuthenticatorListener): () => void {
