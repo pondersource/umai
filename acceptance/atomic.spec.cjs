@@ -42,7 +42,7 @@ function run(source) {
 }
 
 test('Umai stores and scales recipes in Atomic’s sandbox', async ({ page }) => {
-    const source = readFileSync('../atomic/umai-0.1.0.js', 'utf8');
+    const source = readFileSync('../atomic/umai-0.1.2.js', 'utf8');
     const payload = JSON.stringify(source).replace(/</g, '\\u003c');
     const document = `<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'nonce-demo' blob:; style-src 'unsafe-inline'; font-src data:; img-src data:; connect-src 'none'">
 <div id="root"></div><script type="module" nonce="demo">(${run})(${payload})</script>`;
@@ -83,5 +83,27 @@ test('Umai stores and scales recipes in Atomic’s sandbox', async ({ page }) =>
     await open(rows);
     await expect(card.getByRole('heading', {name: 'Pancakes'})).toBeVisible();
     await expect(card.getByText('Cook.', {exact: true})).toBeVisible();
+
+    // Rows typed in the table show, and a damaged one does not hide the rest.
+    const core = 'https://atomicdata.dev/properties/';
+    const table = 'https://example.test/recipes';
+    const row = values => ({...values, [core + 'parent']: table, [core + 'isA']: [table + '/recipe']});
+    await open([
+        ...rows,
+        ['typed', row({[core + 'name']: 'Typed in the table'})],
+        ['damaged', row({[core + 'name']: 'Damaged', [core + 'description']: 'umai-recipe/v1:{oops'})],
+        ['empty', row({})],
+    ]);
+    await expect(frame.getByRole('heading', {level: 2})).toHaveText(['Damaged', 'Pancakes', 'Typed in the table']);
+    const damaged = card.filter({hasText: 'The saved data of this recipe cannot be read.'});
+    await expect(damaged.getByRole('button')).toHaveText(['Delete recipe']);
+    page.once('dialog', dialog => dialog.accept());
+    await damaged.getByRole('button').click();
+    await expect(damaged).toHaveCount(0);
+    const typed = card.filter({hasText: 'Typed in the table'});
+    await typed.getByRole('button', {name: 'Edit recipe'}).click();
+    await frame.getByLabel('Ingredients (one per line)').fill('3 apples');
+    await frame.getByRole('button', {name: 'Save recipe'}).click();
+    await expect(typed.getByText('3 apples')).toBeVisible();
     expect(errors).toEqual([]);
 });
