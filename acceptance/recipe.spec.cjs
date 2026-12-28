@@ -1,30 +1,25 @@
 const { test, expect } = require('@playwright/test');
+const { connect, server } = require('./solid-login.cjs');
 
-const pod = 'http://localhost:4000/alice/';
-const email = 'alice@example.com';
-const password = 'storage-test-password';
+const pod = server + 'alice/';
 const title = 'Playwright acceptance recipe';
 
-async function connect(page) {
-    if (process.env.ACCEPTANCE_URL) {
-        // Allow this public test origin to reach the disposable localhost Pod.
-        await page.context().grantPermissions(['local-network-access'], { origin: process.env.ACCEPTANCE_URL });
-    }
-    await page.goto('/');
-    await page.locator('.rs-choose-solid').click();
-    await page.locator('[name=rs-provider-address]').fill('http://localhost:4000');
-    await page.locator('.rs-solid-connect').click();
-
-
-    await page.locator('#email').fill(email);
-    await page.locator('#password').fill(password);
-    await page.getByRole('button', { name: 'Log in', exact: true }).click();
-    await page.getByRole('button', { name: /authorize|consent/i }).click();
-    await expect(page).toHaveURL(url => url.origin === new URL(process.env.ACCEPTANCE_URL || 'http://localhost:5001').origin);
+// Umai used to import a copy of a Pod's recipes. This is how it connected then.
+async function useOlderConnection(page) {
+    await page.route('**/storage/start.js', async route => {
+        const response = await route.fetch();
+        const source = await response.text();
+        expect(source).toContain("nativeSolid:'unless-copied'");
+        await route.fulfill({ response, body: source.replace("nativeSolid:'unless-copied',", '') });
+    });
 }
 
-test('persists a private recipe and syncs it into a fresh browser', async ({ page, browser, request, baseURL }) => {
-    await connect(page);
+test('someone who already has a copy in their Pod keeps using it', async ({ browser, request, baseURL }) => {
+    // Without its service worker, the app asks for start.js where the test can replace it.
+    const older = await browser.newContext({ baseURL, serviceWorkers: 'block' });
+    const page = await older.newPage();
+    await useOlderConnection(page);
+    await connect(page, 'alice');
     const registered = page.waitForResponse(response => {
         if (!response.ok() || response.request().method() !== 'PUT' ||
             !response.url().startsWith(pod + 'recipes/_rs/resources/')) return false;
@@ -74,7 +69,26 @@ test('persists a private recipe and syncs it into a fresh browser', async ({ pag
     expect([401,403,404]).toContain((await request.get(publicUrl)).status());
     expect(await page.evaluate(async url=>(await window.ponderStorage.rs.solid.getSession().fetch(url)).status,publicUrl)).toBe(404);
     expect(await page.evaluate(async url=>(await window.ponderStorage.api.fetch(url)).status,documentUrl)).toBe(200);
-    await page.keyboard.press('Escape');
+    await older.close();
+
+    // While the Pod cannot say whether there is a copy, Umai waits instead of opening the originals.
+    const waiting = await browser.newContext({ baseURL });
+    const waitingPage = await waiting.newPage();
+    const records = pod + 'recipes/_rs/resources/**';
+    await waitingPage.route(records, route => route.fulfill({
+        status: 503,
+        headers: { 'Access-Control-Allow-Origin': new URL(baseURL).origin, 'Access-Control-Allow-Credentials': 'true' },
+    }));
+    const refused = waitingPage.waitForResponse(response => response.status() === 503);
+    await connect(waitingPage, 'alice');
+    await refused;
+    await waitingPage.waitForTimeout(3000);
+    expect(await waitingPage.evaluate(() => window.ponderStorage.api.nativeSolidDocuments)).toBeUndefined();
+    await expect(waitingPage.getByText('Create your cookbook')).toHaveCount(0);
+    await waitingPage.unroute(records);
+    await waitingPage.evaluate(() => window.ponderStorage.rs.startSync());
+    await expect(waitingPage.getByText(title, { exact: true }).first()).toBeVisible({ timeout: 20_000 });
+    await waiting.close();
 
     const fresh = await browser.newContext({ baseURL });
     try {
@@ -82,7 +96,8 @@ test('persists a private recipe and syncs it into a fresh browser', async ({ pag
         const read = freshPage.waitForResponse(response =>
             response.url() === recipeUrl && response.request().method() === 'GET' && response.ok(),
         );
-        await connect(freshPage);
+        // This browser runs the current version, without the older connection.
+        await connect(freshPage, 'alice');
         const stored = await read;
         const { parseRecipes } = await import('../shared-data-modules/recipes/index.js');
         expect(parseRecipes((await stored.json()).resource.triples.join('\n'), stored.url())).toEqual(expect.arrayContaining([
@@ -96,6 +111,7 @@ test('persists a private recipe and syncs it into a fresh browser', async ({ pag
         ]));
         await freshPage.getByText(title, { exact: true }).first().click();
         await expect(freshPage.getByText('1 cup flour', { exact: false }).first()).toBeVisible();
+        expect(await freshPage.evaluate(() => window.ponderStorage.api.nativeSolidDocuments)).toBeUndefined();
         const recipeRoute = freshPage.url();
         await freshPage.reload();
         // rs.js restores its persisted session without another consent prompt.

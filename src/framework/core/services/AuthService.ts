@@ -129,9 +129,9 @@ export default class AuthService extends Service<State, ComputedState> {
             return;
         }
 
-        this.setState({ profiles: objectWithout(this.profiles, [this.user.webId]) });
+        const user = await this.authenticator.fetchUserProfile(this.user.webId);
 
-        const user = await this.requireUserProfile(this.user.webId);
+        this.rememberProfile(user);
 
         this.setState({
             session: {
