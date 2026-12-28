@@ -222,7 +222,8 @@ export default class CookbookService extends Service<State, ComputedState> {
             }
 
             await Cloud.booted;
-            await (Cloud.startupSync && Cloud.sync());
+            // Not awaited, so that disconnecting does not have to wait for it.
+            Cloud.startupSync && Cloud.sync();
         });
 
         await this.loadCookbook();
