@@ -15,7 +15,7 @@ The added LWS, OneDrive, AtomicServer and Nextgraph controls belong to the
 Ponder Source fork; they are not supplied by upstream proposal #136.
 
 modules.js fork source: https://github.com/pondersource/data-modules
-commit: 0bca6d68e5ef0cffd522d2d7da1cc2ad2eb39686
+commit: 95e4398fccb6b40d00ee23d2869c9813b24864ab
 upstream project: https://github.com/solid-contrib/data-modules
 build in remotestorage/: npm ci && npm run build
 
@@ -38,7 +38,7 @@ modules.js.LICENSE.txt. Original source and third-party notices are retained.
 SHA-256:
 433fd697a8339d3407259fc0261d57a280f52af2eaf79f38338a8a0b1d961479  rs.js
 75eff3c1342f85ca178d3ff34bcd55c1b10d93826f32ed6f1c2d81fc34726c45  widget.js
-310c0f6ec6d496a297b2770c0acf3d05753e359f507db97e425c8e0c80ea8d9a  modules.js
+451661100743224c4195fd33200ee78810d65d1f4bff0fd3a3ff09e5f4e399be  modules.js
 
 Preview 7 retains NextGraph recovery records in a local IndexedDB journal.
 The native SDK owns encrypted replication; local recovery is not broker receipt.

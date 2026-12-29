@@ -5,12 +5,12 @@
     "remotestorage-all.js.map": "17fa197b6d223d1dd105a1f5224eb65112d87dc5ef749b07826a039c1d030c30",
     "widget.js": "40f02559d3be61d1efca9672e28bac906cf7045396e7058b163ac30cd9ad8717",
     "widget.js.map": "97faa031e39030396e32b9e3ec0cae68a58a3dbddbdc01dc0c701c05878ccac0",
-    "modules.js": "310c0f6ec6d496a297b2770c0acf3d05753e359f507db97e425c8e0c80ea8d9a"
+    "modules.js": "451661100743224c4195fd33200ee78810d65d1f4bff0fd3a3ff09e5f4e399be"
   },
   "sourceBases": {
     "remotestorage.js": "e1544b19610031fef3cda26774d9b55e0be090d8",
     "remotestorage-widget": "bce15da652105ddfcface5463b31468559b7c356",
-    "data-modules": "0bca6d68e5ef0cffd522d2d7da1cc2ad2eb39686"
+    "data-modules": "95e4398fccb6b40d00ee23d2869c9813b24864ab"
   },
   "sourceSha256": {
     "remotestorage-widget": "11d8a22991ef563e989f4161b1679b176349258d397769bb54dfb5835647da0d"
