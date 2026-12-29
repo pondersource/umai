@@ -263,6 +263,7 @@ test.describe('changes on two devices', () => {
         await goOffline(page);
         await edit(page, 'Recipe name', 'Pisto de la abuela');
         await edit(other, 'Recipe name', 'Pisto *manchego*');
+        await expect.poll(() => saved(storage, 'pisto')).toContain('Pisto *manchego*');
         await goOnline(page);
 
         await expect(page.getByText('Pisto *manchego* was also changed on another device. That version is shown now.')).toBeVisible();
@@ -287,6 +288,7 @@ test.describe('changes on two devices', () => {
         await goOffline(page);
         await edit(page, 'Recipe name', 'Pisto manchego');
         await edit(other, 'Recipe ingredient #1', 'Ripe tomatoes');
+        await expect.poll(() => saved(storage, 'pisto')).toContain('Ripe tomatoes');
         await goOnline(page);
 
         for (const device of [page, other]) {
@@ -303,6 +305,7 @@ test.describe('changes on two devices', () => {
         await goOffline(page);
         await edit(page, 'Recipe name', 'Pisto manchego');
         await deleteRecipe(other);
+        await expect.poll(() => saved(storage, 'pisto')).not.toContain('Pisto');
         await goOnline(page);
 
         await expect(page.getByText('Pisto manchego was deleted on another device, so it is no longer in your cookbook.')).toBeVisible();
@@ -342,6 +345,7 @@ test.describe('changes on two devices', () => {
         await goOffline(page);
         await deleteRecipe(page);
         await edit(other, 'Recipe name', 'Pisto manchego');
+        await expect.poll(() => saved(storage, 'pisto')).toContain('Pisto manchego');
         await goOnline(page);
 
         await expect(page.getByText('Pisto manchego was also changed on another device, so it is back in your cookbook.')).toBeVisible();
@@ -351,7 +355,7 @@ test.describe('changes on two devices', () => {
         expect(saved(storage, 'pisto')).not.toContain('Pisto');
     });
 
-    test('two new recipes with the same name are both kept', async ({ page }) => {
+    test('two new recipes with the same name are both kept', async ({ page, storage }) => {
         await page.goto('/');
         await other.goto('/');
         await expect(cloudStatus(page, 'online')).toBeVisible();
@@ -361,12 +365,13 @@ test.describe('changes on two devices', () => {
             await createRecipe(device, 'Ramen', ingredient);
             await expect(cloudStatus(device, 'online')).toBeVisible();
         }
+        await expect.poll(() => saved(storage, 'ramen')).toContain('Noodles');
         await goOnline(page);
         await expect(page.getByText('Ramen was also created on another device. Both recipes are in your cookbook.')).toBeVisible();
         for (const device of [page, other]) await expect(recipeLink(device, 'Ramen')).toHaveCount(2);
     });
 
-    test('several replaced edits share one notice, which can be dismissed', async ({ page }) => {
+    test('several replaced edits share one notice, which can be dismissed', async ({ page, storage }) => {
         await page.goto('/');
         await page.getByText('New recipe', { exact: true }).first().click();
         await createRecipe(page, 'Ramen', 'Broth');
@@ -380,6 +385,8 @@ test.describe('changes on two devices', () => {
             await recipeLink(device, 'Pisto').click();
             await edit(device, 'Recipe name', 'Pisto ' + suffix);
         }
+        await expect.poll(() => saved(storage, 'ramen')).toContain('Ramen theirs');
+        await expect.poll(() => saved(storage, 'pisto')).toContain('Pisto theirs');
         await goOnline(page);
         await expect(page.getByText('2 recipes were also changed on another device. Those versions are shown now.')).toBeVisible();
         await dismiss(page).click();
